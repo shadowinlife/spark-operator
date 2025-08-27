@@ -1,0 +1,12 @@
+.idea
+__pycache__
+*.pyc
+env/
+venv/
+.env
+.DS_Store
+node_modules/
+dist/
+build/
+*.log
+*.tmp
