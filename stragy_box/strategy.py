@@ -1,6 +1,7 @@
 import base64
 import hashlib
 import hmac
+import os
 import time
 import urllib.parse
 from abc import ABC, abstractmethod
@@ -20,6 +21,9 @@ class Strategy(ABC):
         pass
 
     def post_to_robot(self, message: str):
+        if os.environ.get("ENV") == "dev":
+            logger.info("Development environment detected, skipping message post.")
+            return
         # 这里可以实现将消息发送到某个机器人或通知系统的逻辑
         logger.info(f"Posting to robot: {message}")
         dingrobot_sec ="SEC85e87e3be4ad1ed9ed1a9679d8f365cb5aae24eefc5f2eb59333e906f48924fc"
@@ -119,7 +123,7 @@ class Strategy(ABC):
             "second_last_year_same_period": last_year_same_period(second_last_report) # 去年同期, 去年一季报
         }
 
-    def get_last_trade_day(self, cur_date: str) -> str:
+    def get_last_trade_day(self, cur_date: str, delta_day = 1) -> str:
         """
         获取最近的一个交易日
         这里假设 pro 是一个已经初始化的 Tushare Pro 客户端实例
@@ -131,7 +135,9 @@ class Strategy(ABC):
         start_date = (datetime.strptime(cur_date, "%Y%m%d") - timedelta(days=30)).strftime("%Y%m%d")
         trade_days_df = pro.query('trade_cal', start_date=start_date, end_date=cur_date)
         open_days = trade_days_df[(trade_days_df['is_open'] == 1) & (trade_days_df['cal_date'] < cur_date)]
-        # 找到最近的一个交易日
+        # 找delta_day天前的交易日
+        open_days = open_days.sort_values(by='cal_date', ascending=False).reset_index(drop=True)
+        open_days = open_days.head(delta_day)
         if not open_days.empty:
             last_trade_day = open_days['cal_date'].max()
         else:

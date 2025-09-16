@@ -15,17 +15,15 @@ class MicroStockStrategy(Strategy):
         logger.info("MicroStockStrategy init")
 
     def execute(self):
-        final_df = self.run()
-        if final_df is not None and not final_df.empty:
-            markdown_str = self.format_df_to_markdown(final_df)
-            # 在markdown中追加当前日期和策略名称作为标题
-            today_str = datetime.now().strftime("%Y-%m-%d")
-            markdown_str = f"### {today_str} 小市值抄底策略 - KK\n" +  f"```markdown\n{markdown_str}\n```"
-            self.post_to_robot(markdown_str)
-        else:
-            logger.info("No stocks found matching the criteria.")
-            markdown_str = "No stocks found matching the criteria."
-            self.post_to_robot(markdown_str)
+        top_15_by_mv = self.run()
+        top_15_by_mv = top_15_by_mv[['ts_code', 'name', 'industry']].reset_index(drop=True)
+        # 在markdown中追加当前日期和策略名称作为标题
+        today_str = datetime.now().strftime("%Y-%m-%d")
+        markdown_str = (f"### KK{today_str} 小市值抄底策略(稳健) - 市值最小\n" +
+                        f"\n{top_15_by_mv.to_markdown()}\n")
+        print(markdown_str)
+        self.post_to_robot(markdown_str)
+
 
     def run(self):
         today_date = datetime.now().strftime("%Y%m%d")
@@ -149,15 +147,15 @@ class MicroStockStrategy(Strategy):
         one_year_ago = (datetime.strptime(cur_date, "%Y%m%d") - pd.Timedelta(days=365)).strftime("%Y%m%d")
         stock_mv_df = stock_mv_df[stock_mv_df['list_date'] <= one_year_ago]
         logger.info("要求上市一年过滤后的数量: {}", stock_mv_df.size)
-        # 按 total_mv 从小到大排列，取最小的top100
-        stock_mv_df = stock_mv_df.sort_values(by='total_mv', ascending=True).head(15)
+        # 按 total_mv 从小到大排列，取最小的top 50
+        stock_mv_df = stock_mv_df.sort_values(by='total_mv', ascending=True).head(50)
         # 获取昨天的交易记录
         return stock_mv_df
 
     def filter_micro_stocks(self, stock_mv_df, cur_date):
         """
         去除昨日涨停和跌停的股票
-        :param stock_mv_df: 市值最小的100只正增长股票
+        :param stock_mv_df: 市值最小的50只正增长股票
         :param cur_date: 当前日期,YYYYMMDD
         :return: 去除涨跌停后的股票
         """
