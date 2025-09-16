@@ -1,10 +1,9 @@
 # -*- coding: utf-8 -*-
-import logging
 from datetime import datetime
 
 import pandas as pd
 from loguru import logger
-from basic_info import tushare_etf_data
+from local_data_engine.basic_info import tushare_etf_data
 
 
 def filter_etf_by_vol(min_vol=1000000):

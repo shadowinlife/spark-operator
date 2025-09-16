@@ -3,13 +3,13 @@
 from loguru import logger
 from pandas import DataFrame
 
-from client_utils import pro
-from db_utils import read_data_from_db, write_data_to_db
+from client_utils.client_utils import pro
+from client_utils.db_utils import read_data_from_db, write_data_to_db
 
-_stock_file_path = 'stock_data_local/stock_data.duckdb'
+_stock_file_path = '../stock_data_local/stock_data.duckdb'
 _stock_table_name = 'basic_stock_info'
 
-_etf_file_path = 'stock_data_local/etf_data.duckdb'
+_etf_file_path = '../stock_data_local/etf_data.duckdb'
 _etf_table_name = 'basic_etf_info'
 
 def tushare_stock_data():
