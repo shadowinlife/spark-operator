@@ -11,11 +11,21 @@ from stragy_box.strategy import Strategy
 
 class MicroStockStrategy(Strategy):
     def __init__(self):
-        super().__init__("MicroStockStrategy")
+        super().__init__("微盘股策略 -> 正增长小市值TOP15股票池")
         logger.info("MicroStockStrategy init")
 
     def execute(self):
-        self.run()
+        final_df = self.run()
+        if final_df is not None and not final_df.empty:
+            markdown_str = self.format_df_to_markdown(final_df)
+            # 在markdown中追加当前日期和策略名称作为标题
+            today_str = datetime.now().strftime("%Y-%m-%d")
+            markdown_str = f"### {today_str} 小市值抄底策略 - KK\n" +  f"```markdown\n{markdown_str}\n```"
+            self.post_to_robot(markdown_str)
+        else:
+            logger.info("No stocks found matching the criteria.")
+            markdown_str = "No stocks found matching the criteria."
+            self.post_to_robot(markdown_str)
 
     def run(self):
         today_date = datetime.now().strftime("%Y%m%d")
@@ -29,6 +39,9 @@ class MicroStockStrategy(Strategy):
             return
         final_df = final_df.sort_values(by='total_mv', ascending=True).head(15)
         logger.info("Final selected stocks:\n{}", final_df)
+        # 去除final_df中的`list_date` 列和`trade_date`列
+        final_df = final_df.drop(columns=['list_date', 'trade_date'])
+        return final_df
 
     def calc(self, period_date, last_year_period_date):
         """
