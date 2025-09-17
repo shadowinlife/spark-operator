@@ -123,7 +123,7 @@ class Strategy(ABC):
             "second_last_year_same_period": last_year_same_period(second_last_report) # 去年同期, 去年一季报
         }
 
-    def get_last_trade_day(self, cur_date: str, delta_day = 1) -> str:
+    def get_trade_day_by_delta(self, cur_date: str, delta_day = 1) -> str:
         """
         获取最近的一个交易日
         这里假设 pro 是一个已经初始化的 Tushare Pro 客户端实例

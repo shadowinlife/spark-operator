@@ -3,24 +3,51 @@ import re
 from datetime import datetime
 
 import pandas as pd
+import redis
 from loguru import logger
 
 from client_utils.client_utils import pro
-from stragy_box.strategy import Strategy
+from strategy_box.strategy import Strategy
 
 
 class MicroStockStrategy(Strategy):
     def __init__(self):
         super().__init__("微盘股策略 -> 正增长小市值TOP15股票池")
         logger.info("MicroStockStrategy init")
+        self.redis_stock_pool = "micro_stock_strategy_ts_codes"
 
     def execute(self):
         top_15_by_mv = self.run()
         top_15_by_mv = top_15_by_mv[['ts_code', 'name', 'industry']].reset_index(drop=True)
+        # 从redis中读取出老的ts_code集合, 和当前进行对比, 卖出不在当前列表中的股票, 买入新加入的股票
+        try:
+            r = redis.Redis(host='localhost', port=6379, db=0)
+            old_ts_codes = r.smembers(self.redis_stock_pool)
+            old_ts_codes = {code.decode('utf-8') for code in old_ts_codes}
+            new_ts_codes = set(top_15_by_mv['ts_code'].tolist())
+            to_sell = old_ts_codes - new_ts_codes
+            to_buy = new_ts_codes - old_ts_codes
+            logger.info("Old TS Codes: {}", old_ts_codes)
+            logger.info("New TS Codes: {}", new_ts_codes)
+            logger.info("To Sell: {}", to_sell)
+            logger.info("To Buy: {}", to_buy)
+            # 更新redis中的ts_code集合
+            r.delete(self.redis_stock_pool)
+            if new_ts_codes:
+                r.sadd(self.redis_stock_pool, *new_ts_codes)
+            # 写入调仓日期
+            r.set(f"{self.redis_stock_pool}_last_update", datetime.now().strftime("%Y%m%d"))
+        except Exception as e:
+            logger.error("Error accessing Redis: {}", e)
+            to_sell = set()
+            to_buy = set()
+
         # 在markdown中追加当前日期和策略名称作为标题
         today_str = datetime.now().strftime("%Y-%m-%d")
         markdown_str = (f"### KK{today_str} 小市值抄底策略(稳健) - 市值最小\n" +
-                        f"\n{top_15_by_mv.to_markdown()}\n")
+                        f"\n{top_15_by_mv.to_markdown()}\n +"
+                        f"买入 {', '.join(to_buy) if to_buy else '无'}\n -" +
+                        f"卖出 {', '.join(to_sell) if to_sell else '无'}\n")
         print(markdown_str)
         self.post_to_robot(markdown_str)
 
@@ -56,6 +83,9 @@ class MicroStockStrategy(Strategy):
                                    fields=["ts_code", "end_date", "report_type", "total_revenue"])
         income_df = income_df[(income_df['report_type'] == '1')]
         last_income_df = last_income_df[(last_income_df['report_type'] == '1')]
+        # dorp total_revenue is NaN
+        income_df = income_df.dropna(subset=['total_revenue'])
+        last_income_df = last_income_df.dropna(subset=['total_revenue'])
         logger.info("基本财务报告数量: {} {}", income_df.size, last_income_df.size)
         # 营业收入同比增长
         merged = pd.merge(
@@ -73,13 +103,18 @@ class MicroStockStrategy(Strategy):
         logger.info("查找到 {} 个收入营业收入增长的企业", revenue_inc_list.size)
 
         # 扣非净利润同比增长
-        fina_df = pro.query('fina_indicator_vip', period=period_date,
+        fina_df = pro.query('fina_indicator_vip',
+                            period=period_date,
                        fields=["ts_code", "profit_dedt", "roa"])
         last_fina_df = pro.query('fina_indicator_vip', period=last_year_period_date,
                        fields=["ts_code", "profit_dedt", "roa"])
+
+        # drop profit_dedt or roa is NaN
+        fina_df = fina_df.dropna(subset=['profit_dedt', 'roa'])
+        last_fina_df = last_fina_df.dropna(subset=['profit_dedt', 'roa'])
+
         logger.info("净利润表数量 {} {}", fina_df.size, last_fina_df.size)
         fina_df = fina_df[(fina_df['roa'] > 0)]
-        last_fina_df = last_fina_df[(last_fina_df['roa'] > 0)]
 
         merged = pd.merge(
             fina_df[['ts_code', 'profit_dedt']],
@@ -120,7 +155,7 @@ class MicroStockStrategy(Strategy):
             ~stock_name['name'].str.contains(r'ST|退|\*',
                             flags=re.IGNORECASE, regex=True)
         ]
-        last_trade_day = self.get_last_trade_day(cur_date)
+        last_trade_day = self.get_trade_day_by_delta(cur_date)
         logger.info("上一个交易日: {}", last_trade_day)
         if not last_trade_day:
             logger.error("无法获取上一个交易日, 退出")
@@ -159,7 +194,7 @@ class MicroStockStrategy(Strategy):
         :param cur_date: 当前日期,YYYYMMDD
         :return: 去除涨跌停后的股票
         """
-        last_trade_day = self.get_last_trade_day(cur_date)
+        last_trade_day = self.get_trade_day_by_delta(cur_date)
         df = pro.query('daily', trade_date=last_trade_day)
         limit_up_stocks = df[df['pct_chg'] >= 9.5]['ts_code'].tolist()
         limit_down_stocks = df[df['pct_chg'] <= -9.5]['ts_code'].tolist()
@@ -169,4 +204,71 @@ class MicroStockStrategy(Strategy):
         ]
         logger.info("去除涨跌停股票后数量: {}", filtered_df.size)
         return filtered_df
+
+    def daily_sell_monitor(self):
+        # 从redis中获取当前的股票池和上次调仓日期
+        try:
+            r = redis.Redis(host='localhost', port=6379, db=0)
+            current_ts_codes = r.smembers(self.redis_stock_pool)
+            current_ts_codes = {code.decode('utf-8') for code in current_ts_codes}
+            last_updated_day = r.get(f"{self.redis_stock_pool}_last_update")
+            if not current_ts_codes:
+                logger.warning("当前股票池为空, 无需监控卖出")
+                return
+        except Exception as e:
+            logger.error("Error accessing Redis: {}", e)
+            return
+        # 获取最近5个交易日的历史信息
+        if not last_updated_day:
+            logger.warning("无法获取上次调仓日期, 无法进行卖出监控")
+            return
+        today_date = datetime.now().strftime("%Y%m%d")
+        # 如果一只股票在过去5个交易日出现了涨停, 在涨停后如果不能保持继续上涨则卖出
+        logger.info("开始进行卖出监控, 当前股票池: {}", ",".join(list(current_ts_codes)))
+        df = pro.query('daily', ts_code=",".join(list(current_ts_codes)),
+                       start_date=last_updated_day,
+                       end_date=today_date)
+        if df.empty:
+            logger.warning("没有获取到任何股票的交易数据")
+            return
+        df = df.sort_values(by=['ts_code', 'trade_date'], ascending=[True, False])
+        to_sell = set()
+        for ts_code in current_ts_codes:
+            logger.info("检查股票 {}", ts_code)
+            stock_df = df[df['ts_code'] == ts_code]
+            if stock_df.empty:
+                logger.warning("股票 {} 没有交易数据", ts_code)
+                continue
+            # 检查是否有涨停
+            limit_up_days = stock_df[stock_df['pct_chg'] >= 9.5]
+            if not limit_up_days.empty:
+                # 找到最近的一个涨停日
+                recent_limit_up_date = limit_up_days.iloc[0]['trade_date']
+                # 检查在这个涨停日之后的交易日中是否有下跌
+                post_limit_up_days = stock_df[stock_df['trade_date'] < recent_limit_up_date]
+                if not post_limit_up_days.empty:
+                    # 如果有任何一天的涨幅小于等于0, 则卖出
+                    if (post_limit_up_days['pct_chg'] <= 0).any():
+                        to_sell.add(ts_code)
+                        logger.info("股票 {} 在涨停后出现下跌, 建议卖出", ts_code)
+        if to_sell:
+            markdown_str = (f"### KK{today_date} 小市值抄底策略(稳健) - 卖出监控\n" +
+                            f"建议卖出股票: {', '.join(to_sell)}\n")
+            print(markdown_str)
+            self.post_to_robot(markdown_str)
+        else:
+            logger.info("没有股票需要卖出")
+
+    def real_time_monitor(self):
+        # 实时监控当前股票池中的股票, 如果有股票涨停则通知
+        try:
+            r = redis.Redis(host='localhost', port=6379, db=0)
+            current_ts_codes = r.smembers(self.redis_stock_pool)
+            current_ts_codes = {code.decode('utf-8') for code in current_ts_codes}
+            if not current_ts_codes:
+                logger.warning("当前股票池为空, 无需实时监控")
+                return
+        except Exception as e:
+            logger.error("Error accessing Redis: {}", e)
+            return
 

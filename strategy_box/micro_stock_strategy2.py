@@ -6,7 +6,7 @@ import pandas as pd
 from loguru import logger
 
 from client_utils.client_utils import pro
-from stragy_box.strategy import Strategy
+from strategy_box.strategy import Strategy
 
 
 class MicroStockStrategy2(Strategy):
@@ -38,8 +38,8 @@ class MicroStockStrategy2(Strategy):
 
         # 方案2 是找到这个池子里50个最小的股票后, 按照最近20个交易日的成交量排序, 找到成交量最大的15只股票
         # 成交量高隐含了这个股票的一手价格比较低, 更容易被庄家拉升
-        last_20_trade_day = self.get_last_trade_day(today_date, delta_day=20)
-        last_trade_day = self.get_last_trade_day(today_date)
+        last_20_trade_day = self.get_trade_day_by_delta(today_date, delta_day=20)
+        last_trade_day = self.get_trade_day_by_delta(today_date)
         top_50_smallest_mv = final_df.sort_values(by='total_mv', ascending=True).head(50)
         volume_df = pro.daily(ts_code= ','.join(top_50_smallest_mv['ts_code'].tolist()),
                               start_date=last_20_trade_day, end_date=last_trade_day, fields='ts_code, trade_date, vol')
@@ -118,7 +118,7 @@ class MicroStockStrategy2(Strategy):
             ~stock_name['name'].str.contains(r'ST|退|\*',
                             flags=re.IGNORECASE, regex=True)
         ]
-        last_trade_day = self.get_last_trade_day(cur_date)
+        last_trade_day = self.get_trade_day_by_delta(cur_date)
         logger.info("上一个交易日: {}", last_trade_day)
         if not last_trade_day:
             logger.error("无法获取上一个交易日, 退出")
@@ -156,7 +156,7 @@ class MicroStockStrategy2(Strategy):
         :param cur_date: 当前日期,YYYYMMDD
         :return: 去除涨跌停后的股票
         """
-        last_trade_day = self.get_last_trade_day(cur_date)
+        last_trade_day = self.get_trade_day_by_delta(cur_date)
         df = pro.query('daily', trade_date=last_trade_day)
         limit_up_stocks = df[df['pct_chg'] >= 9.5]['ts_code'].tolist()
         limit_down_stocks = df[df['pct_chg'] <= -9.5]['ts_code'].tolist()
