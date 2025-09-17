@@ -20,6 +20,10 @@ class Strategy(ABC):
     def execute(self):
         pass
 
+    @abstractmethod
+    def scheduler(self):
+        pass
+
     def post_to_robot(self, message: str):
         if os.environ.get("ENV") == "dev":
             logger.info("Development environment detected, skipping message post.")
@@ -134,12 +138,12 @@ class Strategy(ABC):
         # cur_date的30天前
         start_date = (datetime.strptime(cur_date, "%Y%m%d") - timedelta(days=30)).strftime("%Y%m%d")
         trade_days_df = pro.query('trade_cal', start_date=start_date, end_date=cur_date)
-        open_days = trade_days_df[(trade_days_df['is_open'] == 1) & (trade_days_df['cal_date'] < cur_date)]
+        open_days = trade_days_df[(trade_days_df['is_open'] == 1)]
         # 找delta_day天前的交易日
         open_days = open_days.sort_values(by='cal_date', ascending=False).reset_index(drop=True)
-        open_days = open_days.head(delta_day)
+        open_days = open_days.head(delta_day + 1)
         if not open_days.empty:
-            last_trade_day = open_days['cal_date'].max()
+            last_trade_day = open_days['cal_date'].min()
         else:
             last_trade_day = None
         logger.info("最近的交易日: {}, 今天 {}", last_trade_day, cur_date)

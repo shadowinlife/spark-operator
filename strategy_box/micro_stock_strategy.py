@@ -1,6 +1,6 @@
 """小市值策略"""
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pandas as pd
 import redis
@@ -15,6 +15,37 @@ class MicroStockStrategy(Strategy):
         super().__init__("微盘股策略 -> 正增长小市值TOP15股票池")
         logger.info("MicroStockStrategy init")
         self.redis_stock_pool = "micro_stock_strategy_ts_codes"
+
+    def get_current_week_day(self, week_day="monday"):
+        today = datetime.now()
+        week_days = dict(zip(("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"), range(7)))
+        delta_day = timedelta(days=1)
+        while today.weekday() != week_days[week_day]:
+            if today.weekday() > week_days[week_day]:
+                today -= delta_day
+            else:
+                today += delta_day
+        return today.strftime("%Y%m%d")
+
+
+    def scheduler(self):
+        today_date = datetime.now().strftime("%Y%m%d")
+        df = pro.query('trade_cal', start_date=today_date, end_date=today_date)
+        if df['is_open'].values.tolist()[0] != 1:
+            logger.info("今天不是交易日 {}", today_date)
+            return
+        monday_date = self.get_current_week_day("monday")
+        friday_date = self.get_current_week_day("friday")
+        df = pro.query('trade_cal', start_date=monday_date, end_date=friday_date)
+        df = df[df['is_open'] == 1]
+        df = df.sort_values(by='cal_date', ascending=True).reset_index(drop=True)
+        weely_second_trade_day = df.head(2)['cal_date'].max()
+        if today_date == weely_second_trade_day:
+            logger.info("今天是本周第二个交易日, 执行调仓 {}", today_date)
+            self.execute()
+        else:
+            logger.info("今天不是本周第二个交易日, 执行卖出监控 {}", today_date)
+            self.daily_sell_monitor()
 
     def execute(self):
         top_15_by_mv = self.run()
@@ -43,7 +74,7 @@ class MicroStockStrategy(Strategy):
             to_buy = set()
 
         # 在markdown中追加当前日期和策略名称作为标题
-        today_str = datetime.now().strftime("%Y-%m-%d")
+        today_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         markdown_str = (f"### KK{today_str} 小市值抄底策略(稳健) - 市值最小\n" +
                         f"\n{top_15_by_mv.to_markdown()}\n +"
                         f"买入 {', '.join(to_buy) if to_buy else '无'}\n -" +
@@ -258,17 +289,8 @@ class MicroStockStrategy(Strategy):
             self.post_to_robot(markdown_str)
         else:
             logger.info("没有股票需要卖出")
+            markdown_str = (f"### KK{today_date} 小市值抄底策略(稳健) - 卖出监控\n" +
+                            f"没有需要卖出\n")
+            self.post_to_robot(markdown_str)
 
-    def real_time_monitor(self):
-        # 实时监控当前股票池中的股票, 如果有股票涨停则通知
-        try:
-            r = redis.Redis(host='localhost', port=6379, db=0)
-            current_ts_codes = r.smembers(self.redis_stock_pool)
-            current_ts_codes = {code.decode('utf-8') for code in current_ts_codes}
-            if not current_ts_codes:
-                logger.warning("当前股票池为空, 无需实时监控")
-                return
-        except Exception as e:
-            logger.error("Error accessing Redis: {}", e)
-            return
 
