@@ -17,6 +17,7 @@ app.config['SCHEDULER_TIMEZONE'] = 'Asia/Shanghai'
 
 scheduler = APScheduler()
 scheduler.init_app(app)
+logger.add("app.log", rotation="500 MB")
 
 
 def debug_run():
