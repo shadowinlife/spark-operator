@@ -293,9 +293,7 @@ class MicroStockStrategy(Strategy):
             for ts_code in current_ts_codes:
                 pool_str += "- " + ts_code + "\n"
             markdown_str = (f"### KK{today_date} 小市值抄底策略(稳健) - 卖出监控\n" +
-                            f"没有需要卖出\n" +
-                            f"当前持有股票: \n " +
-                            f"{pool_str}")
+                            f"没有需要卖出\n")
             self.post_to_robot(markdown_str)
 
 
