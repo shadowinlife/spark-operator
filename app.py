@@ -1,4 +1,6 @@
+import threading
 from datetime import datetime
+from http.server import ThreadingHTTPServer
 
 import pytz
 from apscheduler.triggers.cron import CronTrigger
@@ -32,8 +34,9 @@ def sync_stock_date():
     start_date = request.args.get('start_date', '20220101')
     end_date = request.args.get('end_date', datetime.now().strftime("%Y%m%d"))
     stock2local = Stock2Local(start_date=start_date, end_date=end_date)
-    stock2local.sync_daily_data()
-    return f"Stock data synced from {start_date} to {end_date}", 200
+    t = threading.Thread(target=stock2local.sync_daily_data(), daemon=True)
+    t.start()
+    return f"Stock data syncing from {start_date} to {end_date}", 200
 
 # 使用 cron 调度器，设置每天 9:15 执行
 @scheduler.task(
