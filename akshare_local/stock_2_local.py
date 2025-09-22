@@ -5,7 +5,7 @@ import akshare as ak
 from loguru import logger
 
 from akshare_local.db_arch import StockZhAHistHFQ, StockZhAHistQFQ
-from app import db
+from app_init import db
 
 
 class Stock2Local:

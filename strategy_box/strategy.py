@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 
 from loguru import logger
 
-from client_utils.client_utils import pro
+from app_init import pro
 
 
 class Strategy(ABC):

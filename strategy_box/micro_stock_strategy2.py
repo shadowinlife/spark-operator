@@ -5,7 +5,7 @@ from datetime import datetime
 import pandas as pd
 from loguru import logger
 
-from client_utils.client_utils import pro
+from app_init import pro
 from strategy_box.strategy import Strategy
 
 

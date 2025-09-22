@@ -6,7 +6,7 @@ import pandas as pd
 import redis
 from loguru import logger
 
-from client_utils.client_utils import pro
+from app_init import pro
 from strategy_box.strategy import Strategy
 
 

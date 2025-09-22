@@ -2,34 +2,13 @@ from datetime import datetime
 
 import pytz
 from apscheduler.triggers.cron import CronTrigger
-from flask import Flask, request
-from flask_apscheduler import APScheduler
+from flask import request
 from loguru import logger
-from flask_sqlalchemy import SQLAlchemy
-from numpy.f2py.crackfortran import endifs
 
 from akshare_local.stock_2_local import Stock2Local
+from app_init import app, db, scheduler
 from strategy_box.micro_stock_strategy import MicroStockStrategy
 
-# 用于设置本地时区
-app = Flask(__name__)
-# 周期性调度
-app.config['SCHEDULER_API_ENABLED'] = True  # 可选，启用 API 管理界面
-
-# 数据库
-app.config['SCHEDULER_TIMEZONE'] = 'Asia/Shanghai'
-app.config['SQLALCHEMY_DATABASE_URI'] = 'mysql+pymysql://username:password@localhost/dbname'
-app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-db = SQLAlchemy(app)
-
-# 初始化调度组件
-scheduler = APScheduler()
-scheduler.init_app(app)
-logger.add("app.log", rotation="500 MB")
-
-# 初始化库表结构
-with app.app_context():
-    db.create_all()
 
 def debug_run():
     logger.info("执行买入信号的策略")
@@ -69,6 +48,9 @@ def daily_job_before_open():
     micro_s.scheduler()
 
 if __name__ == '__main__':
+    # 初始化库表结构
+    with app.app_context():
+        db.create_all()
     scheduler.start()
     app.run()
 

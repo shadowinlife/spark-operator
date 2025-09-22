@@ -1,4 +1,5 @@
-from app import db
+from app_init import db
+
 
 class StockZhAHistQFQ(db.Model):
     """
