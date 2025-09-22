@@ -1,8 +1,8 @@
+import tushare as ts
 from flask import Flask
 from flask_apscheduler import APScheduler
 from flask_sqlalchemy import SQLAlchemy
 from loguru import logger
-import tushare as ts
 
 # 用于设置本地时区
 app = Flask(__name__)

@@ -1,68 +1,53 @@
 """Storage AKShare stock data to local database"""
 import time
 from datetime import datetime, timedelta
-
-import akshare as ak
 from loguru import logger
-
-from akshare_local.db_arch import StockZhAHistHFQ, StockZhAHistQFQ
-from app_init import db
+from sqlalchemy.dialects.mysql import insert
+from tushare_local.db_arch import StockBasic, StockDailyData
+from app_init import pro, db
 
 
 class Stock2Local:
     """Class for storing AKShare stock data to local database"""
+
     def __init__(self, start_date=20201201, end_date=20201202, stock_pool=None):
         logger.info("Sync data to local database")
         self.start_date = start_date
         self.end_date = end_date
-        if stock_pool is None:
-            df = ak.stock_zh_a_spot_em()
-            self.stock_pool = df['代码'].tolist()
-        else:
-            self.stock_pool = stock_pool
+        self.stock_pool = stock_pool
 
-    def sync_stock(self, stock_code, start_date, end_date, fq='hfq'):
-        if fq == 'hfq':
-            StockClass = StockZhAHistHFQ
-        elif fq == 'qfq':
-            StockClass = StockZhAHistQFQ
-        else:
-            raise ValueError("Invalid fq value, should be 'hfq' or 'qfq'")
+    def sync_basic_info(self):
+        data = pro.query('stock_basic', exchange='', list_status='L')
+        records = data.to_dict(orient='records')
+        stmt = insert(StockBasic).values(records)
+        stmt = stmt.on_conflict_do_update(
+            index_elements=['ts_code', 'trade_date'],
+            set_={c.key: c for c in stmt.excluded if c.key not in ['id']}
+        )
+        db.session.execute(stmt)
+        db.session.commit()
+        db.session.close()
+
+    def sync_stock(self, stock_code, start_date, end_date):
         try:
-            df = ak.stock_zh_a_hist(symbol=stock_code,
-                                    start_date=str(start_date),
-                                    end_date=str(end_date),
-                                    adjust=fq)
+            df = pro.stk_factor_pro(ts_code=stock_code, start_date=start_date, end_date=end_date)
             if df.empty:
                 logger.warning(f"No data for stock {stock_code} in the given date range. {start_date} -> {end_date}")
                 return
             records = df.to_dict(orient='records')
             logger.info(f"Syncing data for stock: {stock_code} {start_date} {end_date}")
-            for record in records:
-                obj = StockClass(
-                    trade_date=record['日期'],
-                    stock_code=stock_code,
-                    open=record['开盘'],
-                    close=record['收盘'],
-                    high=record['最高'],
-                    low=record['最低'],
-                    volume=record['成交量'],
-                    amount=record['成交额'],
-                    amplitude=record['振幅'],
-                    pct_chg=record['涨跌幅'],
-                    chg=record['涨跌额'],
-                    turnover_rate=record['换手率']
-                )
-                # Use SQLAlchemy session to add or update the record
-                existing = StockClass.query.filter_by(trade_date=obj.trade_date, stock_code=obj.stock_code).first()
-                if existing:
-                    for key, value in record.items():
-                        setattr(existing, key, value)
-                else:
-                    db.session.add(obj)
+            stmt = insert(StockDailyData).values(records)
+            stmt = stmt.on_conflict_do_update(
+                index_elements=['ts_code', 'trade_date'],
+                set_={c.key: c for c in stmt.excluded if c.key not in ['id']}
+            )
+            db.session.execute(stmt)
             db.session.commit()
+            logger.info(f"Completed syncing data for stock: {stock_code} "
+                        f"from {start_date} to {end_date}")
         except Exception as e:
             logger.error(f"Error fetching data for stock {stock_code}: {e}")
+            db.session.rollback()
         finally:
             db.session.close()
 
@@ -81,20 +66,20 @@ class Stock2Local:
                 # 计算两个日期的差值
                 delta = (end_dt - start_dt).days
                 # 如果差值小于等于15天, 直接请求
-                if delta <= 15:
-                    self.sync_stock(stock_code, self.start_date, self.end_date, fq=fq)
-                    time.sleep(1)  # 控制频率
+                if delta <= 10000:
+                    self.sync_stock(stock_code, self.start_date, self.end_date)
+                    time.sleep(3)  # 控制频率
                     logger.info(f"Completed syncing data for stock: {stock} "
                                 f"from {self.start_date} to {self.end_date}")
                 else:
                     # 否则, 按15天一段请求
-                    for i in range(0, delta, 15):
+                    for i in range(0, delta, 10000):
                         segment_start = start_dt + timedelta(days=i)
-                        segment_end = min(segment_start + timedelta(days=14), end_dt)
+                        segment_end = min(segment_start + timedelta(days=9999), end_dt)
                         logger.info(f"Syncing segment {segment_start.strftime('%Y%m%d')} "
                                     f"to {segment_end.strftime('%Y%m%d')}")
                         self.sync_stock(stock_code,
                                         segment_start.strftime("%Y%m%d"),
-                                        segment_end.strftime("%Y%m%d"), fq=fq)
+                                        segment_end.strftime("%Y%m%d"))
                         time.sleep(1)
         logger.info("All stock data synced.")

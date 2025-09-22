@@ -7,7 +7,7 @@ from apscheduler.triggers.cron import CronTrigger
 from flask import request
 from loguru import logger
 
-from akshare_local.stock_2_local import Stock2Local
+from tushare_local.stock_2_local import Stock2Local
 from app_init import app, db, scheduler
 from strategy_box.micro_stock_strategy import MicroStockStrategy
 
