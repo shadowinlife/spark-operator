@@ -1,12 +1,11 @@
-from sqlalchemy import Column, String, Date, Enum, Index, Float
-from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy import Column, String, Date, Enum, Float
 
 from app_init import db
 
 
-
-class StockBasic(db):
+class StockBasic(db.Model):
     __tablename__ = 'stock_basic'
+
     __table_args__ = (
         db.PrimaryKeyConstraint('ts_code'),
         {'comment': '上市公司'}
@@ -31,7 +30,7 @@ class StockBasic(db):
     act_ent_type = Column(String(100), nullable=False, comment="实控人企业性质")
 
 
-class StockDailyData(db):
+class StockDailyData(db.Model):
     __tablename__ = "stock_daily_data"
     __table_args__ = (
         db.PrimaryKeyConstraint('ts_code', 'trade_date'),
