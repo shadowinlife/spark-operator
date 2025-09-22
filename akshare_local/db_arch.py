@@ -17,7 +17,7 @@ class StockZhAHistQFQ(db.Model):
         `turnover_rate` DOUBLE COMMENT '换手率'
     ) COMMENT='A股历史行情前复权';
     """
-    __tablename__ = 'stock_zh_a_hist'
+    __tablename__ = 'stock_zh_a_hist_qfq'
     __table_args__ = (
         db.PrimaryKeyConstraint('trade_date', 'stock_code'),
         {'comment': 'A股历史行情'}
@@ -53,7 +53,7 @@ class StockZhAHistHFQ(db.Model):
         `turnover_rate` DOUBLE COMMENT '换手率'
     ) COMMENT='A股历史行情后复权';
     """
-    __tablename__ = 'stock_zh_a_hist'
+    __tablename__ = 'stock_zh_a_hist_hfq'
     __table_args__ = (
         db.PrimaryKeyConstraint('trade_date', 'stock_code'),
         {'comment': 'A股历史行情'}

@@ -2,11 +2,13 @@ from datetime import datetime
 
 import pytz
 from apscheduler.triggers.cron import CronTrigger
-from flask import Flask
+from flask import Flask, request
 from flask_apscheduler import APScheduler
 from loguru import logger
 from flask_sqlalchemy import SQLAlchemy
+from numpy.f2py.crackfortran import endifs
 
+from akshare_local.stock_2_local import Stock2Local
 from strategy_box.micro_stock_strategy import MicroStockStrategy
 
 # 用于设置本地时区
@@ -44,6 +46,15 @@ def get_stock_list(s):
         return "Micro Stock Strategy executed", 200
     else:
         return "Strategy not found", 404
+
+@app.route('/localStockData', methods=['GET'])
+def sync_stock_date():
+    # 从Get中获取开始和结束日期
+    start_date = request.args.get('start_date', '20220101')
+    end_date = request.args.get('end_date', datetime.now().strftime("%Y%m%d"))
+    stock2local = Stock2Local(start_date=start_date, end_date=end_date)
+    stock2local.sync_daily_data()
+    return f"Stock data synced from {start_date} to {end_date}", 200
 
 # 使用 cron 调度器，设置每天 9:15 执行
 @scheduler.task(
