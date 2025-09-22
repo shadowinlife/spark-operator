@@ -37,7 +37,7 @@ class Stock2Local:
                 logger.warning(f"No data for stock {stock_code} in the given date range. {start_date} -> {end_date}")
                 return
             records = df.to_dict(orient='records')
-            logger.info(f"Syncing data for stock: {stock_code}")
+            logger.info(f"Syncing data for stock: {stock_code} {start_date} {end_date}")
             for record in records:
                 obj = StockClass(
                     trade_date=record['日期'],
@@ -90,6 +90,8 @@ class Stock2Local:
                     for i in range(0, delta, 15):
                         segment_start = start_dt + timedelta(days=i)
                         segment_end = min(segment_start + timedelta(days=14), end_dt)
+                        logger.info(f"Syncing segment {segment_start.strftime('%Y%m%d')} "
+                                    f"to {segment_end.strftime('%Y%m%d')}")
                         self.sync_stock(stock_code,
                                         segment_start.strftime("%Y%m%d"),
                                         segment_end.strftime("%Y%m%d"), fq=fq)
