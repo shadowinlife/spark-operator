@@ -34,7 +34,7 @@ class Stock2Local:
                                     end_date=str(end_date),
                                     adjust=fq)
             if df.empty:
-                logger.warning(f"No data for stock {stock_code} in the given date range.")
+                logger.warning(f"No data for stock {stock_code} in the given date range. {start_date} -> {end_date}")
                 return
             records = df.to_dict(orient='records')
             logger.info(f"Syncing data for stock: {stock_code}")
@@ -68,7 +68,6 @@ class Stock2Local:
 
     def sync_daily_data(self, fq='hfq'):
         """Sync daily stock data to local database"""
-        from akshare_local.db_arch import StockZhAHistHFQ, StockZhAHistQFQ
         for stock in self.stock_pool:
             logger.info(f"Syncing data for stock: {stock}")
             # 控制频率
