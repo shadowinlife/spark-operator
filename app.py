@@ -31,9 +31,14 @@ def get_stock_list(s):
 @app.route('/localStockData', methods=['GET'])
 def sync_stock_date():
     # 从Get中获取开始和结束日期
-    start_date = request.args.get('start_date', '20220101')
-    end_date = request.args.get('end_date', datetime.now().strftime("%Y%m%d"))
-    stock2local = Stock2Local(start_date=start_date, end_date=end_date)
+    start_date = request.args.get('start', '20220101')
+    end_date = request.args.get('end', datetime.now().strftime("%Y%m%d"))
+    stock_list = request.args.get('stock', None)  # 逗号分隔的股票代码列表, 如果为空则同步所有股票
+    logger.info(f"Syncing stock data from {start_date} to {end_date} for "
+                f"stocks: {stock_list if stock_list else 'All Stocks'}")
+    stock2local = Stock2Local(start_date=start_date,
+                              end_date=end_date,
+                              stock_pool=stock_list.split(",") if stock_list else None)
     t = threading.Thread(target=stock2local.sync_daily_data(), daemon=True)
     t.start()
     return f"Stock data syncing from {start_date} to {end_date}", 200

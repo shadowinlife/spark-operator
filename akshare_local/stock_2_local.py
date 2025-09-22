@@ -69,7 +69,8 @@ class Stock2Local:
     def sync_daily_data(self, fq='hfq'):
         """Sync daily stock data to local database"""
         for stock in self.stock_pool:
-            logger.info(f"Syncing data for stock: {stock}")
+            logger.info(f"Syncing data for stock: {stock} "
+                        f"{self.start_date} {self.end_date}")
             # 控制频率
             for stock_code in self.stock_pool:
                 # 如果start_date和end_date的范围超过30天, 切成30天一段
