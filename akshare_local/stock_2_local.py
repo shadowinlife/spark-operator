@@ -16,7 +16,7 @@ class Stock2Local:
         self.start_date = start_date
         self.end_date = end_date
         if stock_pool is None:
-            df = ak.stock_zh_a_spot()
+            df = ak.stock_zh_a_spot_em()
             self.stock_pool = df['代码'].tolist()
         else:
             self.stock_pool = stock_pool
