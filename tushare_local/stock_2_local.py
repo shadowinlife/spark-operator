@@ -3,6 +3,7 @@ import time
 import traceback
 from datetime import datetime, timedelta
 
+import numpy as np
 from loguru import logger
 from sqlalchemy.dialects.mysql import insert
 
@@ -32,7 +33,7 @@ def stock_data_to_mysql(stock_code, start_date, end_date):
         if df.empty:
             logger.warning(f"No data for stock {stock_code} in the given date range. {start_date} -> {end_date}")
             return
-        records = df.to_dict(orient='records')
+        records = df.replace({np.nan: None}).to_dict(orient='records')
         logger.info(f"Syncing data for stock: {stock_code} {start_date} {end_date} size: {len(records)}")
         stmt = insert(StockDailyData).values(records)
         update_dict = {c.name: getattr(stmt.inserted, c.name)
