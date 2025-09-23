@@ -30,7 +30,7 @@ def stock_data_to_mysql(stock_code, start_date, end_date):
             logger.warning(f"No data for stock {stock_code} in the given date range. {start_date} -> {end_date}")
             return
         records = df.to_dict(orient='records')
-        logger.info(f"Syncing data for stock: {stock_code} {start_date} {end_date}")
+        logger.info(f"Syncing data for stock: {stock_code} {start_date} {end_date} {df.size()}")
         stmt = insert(StockDailyData).values(records)
         update_dict = {c.name: getattr(stmt.inserted, c.name)
                        for c in StockDailyData.__table__.columns
@@ -43,6 +43,7 @@ def stock_data_to_mysql(stock_code, start_date, end_date):
         logger.info(f"Completed syncing data for stock: {stock_code} "
                     f"from {start_date} to {end_date}")
     except Exception as e:
+        print(e)
         logger.error(f"Error fetching data for stock {stock_code}", e)
         db.session.rollback()
     finally:
@@ -72,7 +73,7 @@ def cache_stock_data(start_date, end_date, stock_pool=None):
         # 计算两个日期的差值
         delta = (end_dt - start_dt).days
         # 如果差值小于等于1000天, 直接请求
-        if delta <= 5000:
+        if delta <= 200:
             logger.info(f"Syncing data in one go {start_date} to {end_date} for stock {stock_code}")
             stock_data_to_mysql(stock_code, start_date, end_date)
             time.sleep(3)  # 控制频率
@@ -80,9 +81,9 @@ def cache_stock_data(start_date, end_date, stock_pool=None):
                         f"from {start_date} to {end_date}")
         else:
             # 2000个交易日差不多是8年, 分段请求
-            for i in range(0, delta, 5000):
+            for i in range(0, delta, 200):
                 segment_start = start_dt + timedelta(days=i)
-                segment_end = min(segment_start + timedelta(days=4999), end_dt)
+                segment_end = min(segment_start + timedelta(days=199), end_dt)
                 logger.info(f"Syncing segment {segment_start.strftime('%Y%m%d')} "
                             f"to {segment_end.strftime('%Y%m%d')}")
                 stock_data_to_mysql(stock_code,
