@@ -10,9 +10,10 @@ def cache_basic_info():
     data = pro.query('stock_basic', exchange='', list_status='L')
     records = data.to_dict(orient='records')
     stmt = insert(StockBasic).values(records)
-    stmt = stmt.on_conflict_do_update(
-        index_elements=['ts_code', 'trade_date'],
-        set_={c.key: c for c in stmt.excluded if c.key not in ['id']}
+    update_dict = {c.name: getattr(stmt.inserted, c.name)
+                   for c in StockBasic.__table__.columns if c.name != 'ts_code'}
+    stmt = stmt.on_duplicate_key_update(
+        **update_dict
     )
     db.session.execute(stmt)
     db.session.commit()
@@ -27,9 +28,10 @@ def cache_stock_data(stock_code, start_date, end_date):
         records = df.to_dict(orient='records')
         logger.info(f"Syncing data for stock: {stock_code} {start_date} {end_date}")
         stmt = insert(StockDailyData).values(records)
-        stmt = stmt.on_conflict_do_update(
-            index_elements=['ts_code', 'trade_date'],
-            set_={c.key: c for c in stmt.excluded if c.key not in ['id']}
+        update_dict = {c.name: getattr(stmt.inserted, c.name)
+                       for c in StockBasic.__table__.columns if c.name != 'ts_code' && c.name != 'trade_date'}
+        stmt = stmt.on_duplicate_key_update(
+            **update_dict
         )
         db.session.execute(stmt)
         db.session.commit()
