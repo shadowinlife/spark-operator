@@ -1,12 +1,13 @@
 """Storage AKShare stock data to local database"""
 import time
+import traceback
 from datetime import datetime, timedelta
-from typing import Any
 
 from loguru import logger
 from sqlalchemy.dialects.mysql import insert
-from tushare_local.db_arch import StockBasic, StockDailyData
+
 from app_init import pro, db
+from tushare_local.db_arch import StockBasic, StockDailyData
 
 
 def cache_basic_info():
@@ -25,12 +26,14 @@ def cache_basic_info():
 
 def stock_data_to_mysql(stock_code, start_date, end_date):
     try:
-        df = pro.stk_factor_pro(ts_code=stock_code, start_date=start_date, end_date=end_date)
+        df = pro.stk_factor_pro(ts_code=stock_code,
+                                start_date=str(start_date),
+                                end_date=str(end_date))
         if df.empty:
             logger.warning(f"No data for stock {stock_code} in the given date range. {start_date} -> {end_date}")
             return
         records = df.to_dict(orient='records')
-        logger.info(f"Syncing data for stock: {stock_code} {start_date} {end_date} {df.size()}")
+        logger.info(f"Syncing data for stock: {stock_code} {start_date} {end_date} size: {len(records)}")
         stmt = insert(StockDailyData).values(records)
         update_dict = {c.name: getattr(stmt.inserted, c.name)
                        for c in StockDailyData.__table__.columns
@@ -43,8 +46,8 @@ def stock_data_to_mysql(stock_code, start_date, end_date):
         logger.info(f"Completed syncing data for stock: {stock_code} "
                     f"from {start_date} to {end_date}")
     except Exception as e:
-        print(e)
-        logger.error(f"Error fetching data for stock {stock_code}", e)
+        print(traceback.format_exc())
+        logger.error(f"Error fetching data for stock {stock_code} {e}")
         db.session.rollback()
     finally:
         db.session.close()
