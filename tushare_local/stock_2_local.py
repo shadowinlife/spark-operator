@@ -59,9 +59,10 @@ def cache_stock_data(start_date, end_date, stock_pool = None):
             # 获取这个股票的上市日期
             listing_date = db.session.query(StockBasic.list_date).filter(
                 StockBasic.ts_code == stock_code).first()
-            if ((listing_date is not None) and
-                    (int(start_date) < int(listing_date))):
-                start_date = listing_date
+            if ((listing_date is not None)
+                and (listing_date[0] is not None)
+                and (int(listing_date[0]) > int(start_date))):
+                start_date = listing_date[0]
             # 如果start_date和end_date的范围超过30天, 切成30天一段
             # akshare有频率限制, 每次请求后休息2秒
             # 把%Y%m%d格式的日期转成datetime
