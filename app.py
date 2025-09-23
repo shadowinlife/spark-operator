@@ -1,14 +1,12 @@
-import threading
 from datetime import datetime
-from http.server import ThreadingHTTPServer
 
 import pytz
 from apscheduler.triggers.cron import CronTrigger
 from flask import request
 from loguru import logger
 
-from tushare_local.stock_2_local import Stock2Local
 from app_init import app, db, scheduler
+from celery_app import async_sync_daily_data, async_sync_basic_info
 from strategy_box.micro_stock_strategy import MicroStockStrategy
 
 
@@ -28,19 +26,21 @@ def get_stock_list(s):
     else:
         return "Strategy not found", 404
 
-@app.route('/localStockData', methods=['GET'])
-def sync_stock_date():
+@app.route('/tushare/syncBasicInfo', methods=['GET'])
+def sync_basic_info():
+    logger.info("Syncing basic stock info")
+    async_sync_basic_info.delay()
+    return "Basic stock info syncing started", 200
+
+@app.route('/tushare/stockHistData', methods=['GET'])
+def storage_stock_hist_data():
     # 从Get中获取开始和结束日期
-    start_date = request.args.get('start', '20220101')
+    start_date = request.args.get('start', '19980101')
     end_date = request.args.get('end', datetime.now().strftime("%Y%m%d"))
     stock_list = request.args.get('stock', None)  # 逗号分隔的股票代码列表, 如果为空则同步所有股票
     logger.info(f"Syncing stock data from {start_date} to {end_date} for "
                 f"stocks: {stock_list if stock_list else 'All Stocks'}")
-    stock2local = Stock2Local(start_date=start_date,
-                              end_date=end_date,
-                              stock_pool=stock_list.split(",") if stock_list else None)
-    t = threading.Thread(target=stock2local.sync_daily_data(), daemon=True)
-    t.start()
+    async_sync_daily_data(start_date = start_date, end_date = end_date).delay()
     return f"Stock data syncing from {start_date} to {end_date}", 200
 
 # 使用 cron 调度器，设置每天 9:15 执行

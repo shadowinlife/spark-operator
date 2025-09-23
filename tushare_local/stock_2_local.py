@@ -10,11 +10,10 @@ from app_init import pro, db
 class Stock2Local:
     """Class for storing AKShare stock data to local database"""
 
-    def __init__(self, start_date=20201201, end_date=20201202, stock_pool=None):
+    def __init__(self, start_date=20201201, end_date=20201202):
         logger.info("Sync data to local database")
         self.start_date = start_date
         self.end_date = end_date
-        self.stock_pool = stock_pool
 
     def sync_basic_info(self):
         data = pro.query('stock_basic', exchange='', list_status='L')
@@ -51,13 +50,16 @@ class Stock2Local:
         finally:
             db.session.close()
 
-    def sync_daily_data(self, fq='hfq'):
+    def sync_daily_data(self, stock_pool = None):
         """Sync daily stock data to local database"""
-        for stock in self.stock_pool:
+        if stock_pool is None:
+            # 从StockBasic表中提取ts_code
+            stock_pool = [row.ts_code for row in db.session.query(StockBasic.ts_code).all()]
+        for stock in stock_pool:
             logger.info(f"Syncing data for stock: {stock} "
                         f"{self.start_date} {self.end_date}")
             # 控制频率
-            for stock_code in self.stock_pool:
+            for stock_code in stock_pool:
                 # 如果start_date和end_date的范围超过30天, 切成30天一段
                 # akshare有频率限制, 每次请求后休息2秒
                 # 把%Y%m%d格式的日期转成datetime
@@ -66,16 +68,16 @@ class Stock2Local:
                 # 计算两个日期的差值
                 delta = (end_dt - start_dt).days
                 # 如果差值小于等于15天, 直接请求
-                if delta <= 10000:
+                if delta <= 1000:
                     self.sync_stock(stock_code, self.start_date, self.end_date)
                     time.sleep(3)  # 控制频率
                     logger.info(f"Completed syncing data for stock: {stock} "
                                 f"from {self.start_date} to {self.end_date}")
                 else:
-                    # 否则, 按15天一段请求
-                    for i in range(0, delta, 10000):
+                    # 否则, 按5000天一段请求
+                    for i in range(0, delta, 1000):
                         segment_start = start_dt + timedelta(days=i)
-                        segment_end = min(segment_start + timedelta(days=9999), end_dt)
+                        segment_end = min(segment_start + timedelta(days=999), end_dt)
                         logger.info(f"Syncing segment {segment_start.strftime('%Y%m%d')} "
                                     f"to {segment_end.strftime('%Y%m%d')}")
                         self.sync_stock(stock_code,
