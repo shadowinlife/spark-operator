@@ -66,14 +66,13 @@ def cache_stock_data(start_date, end_date, stock_pool=None):
                 and (listing_date[0] > datetime.strptime(str(start_date), "%Y%m%d").date())):
             start_date = listing_date[0].strftime("%Y%m%d")
         # 如果start_date和end_date的范围超过30天, 切成30天一段
-        # akshare有频率限制, 每次请求后休息2秒
         # 把%Y%m%d格式的日期转成datetime
         start_dt = datetime.strptime(str(start_date), "%Y%m%d")
         end_dt = datetime.strptime(str(end_date), "%Y%m%d")
         # 计算两个日期的差值
         delta = (end_dt - start_dt).days
         # 如果差值小于等于1000天, 直接请求
-        if delta <= 2000:
+        if delta <= 5000:
             logger.info(f"Syncing data in one go {start_date} to {end_date} for stock {stock_code}")
             stock_data_to_mysql(stock_code, start_date, end_date)
             time.sleep(3)  # 控制频率
@@ -81,13 +80,13 @@ def cache_stock_data(start_date, end_date, stock_pool=None):
                         f"from {start_date} to {end_date}")
         else:
             # 2000个交易日差不多是8年, 分段请求
-            for i in range(0, delta, 2000):
+            for i in range(0, delta, 5000):
                 segment_start = start_dt + timedelta(days=i)
-                segment_end = min(segment_start + timedelta(days=1999), end_dt)
+                segment_end = min(segment_start + timedelta(days=4999), end_dt)
                 logger.info(f"Syncing segment {segment_start.strftime('%Y%m%d')} "
                             f"to {segment_end.strftime('%Y%m%d')}")
-                cache_stock_data(stock_code,
+                stock_data_to_mysql(stock_code,
                                  segment_start.strftime("%Y%m%d"),
                                  segment_end.strftime("%Y%m%d"))
-                time.sleep(1)
+                time.sleep(3)
     logger.info("All stock data synced.")
