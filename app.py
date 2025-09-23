@@ -1,3 +1,4 @@
+import multiprocessing
 from datetime import datetime
 
 import pytz
@@ -6,12 +7,9 @@ from flask import request
 from loguru import logger
 
 from app_init import app, db, scheduler
-from celery_app import make_celery
 from strategy_box.micro_stock_strategy import MicroStockStrategy
-from tushare_local.stock_2_local import Stock2Local
+from tushare_local.stock_2_local import cache_basic_info, cache_stock_data
 
-# 初始化Celery
-celery = make_celery(app)
 
 def debug_run():
     logger.info("执行买入信号的策略")
@@ -32,7 +30,7 @@ def get_stock_list(s):
 @app.route('/tushare/syncBasicInfo', methods=['GET'])
 def sync_basic_info():
     logger.info("Syncing basic stock info")
-    async_sync_basic_info.delay()
+    multiprocessing.Process(target=cache_basic_info).start()
     return "Basic stock info syncing started", 200
 
 @app.route('/tushare/stockHistData', methods=['GET'])
@@ -43,7 +41,8 @@ def storage_stock_hist_data():
     stock_list = request.args.get('stock', None)  # 逗号分隔的股票代码列表, 如果为空则同步所有股票
     logger.info(f"Syncing stock data from {start_date} to {end_date} for "
                 f"stocks: {stock_list if stock_list else 'All Stocks'}")
-    async_sync_daily_data(start_date = start_date, end_date = end_date).delay()
+    multiprocessing.Process(target=cache_stock_data,
+                            args=(start_date, end_date, stock_list.split(',') if stock_list else None)).start()
     return f"Stock data syncing from {start_date} to {end_date}", 200
 
 # 使用 cron 调度器，设置每天 9:15 执行
@@ -58,17 +57,6 @@ def daily_job_before_open():
     micro_s = MicroStockStrategy()
     micro_s.scheduler()
 
-
-@celery.task
-def async_sync_basic_info():
-    stock2local = Stock2Local()
-    stock2local.sync_basic_info()
-
-@celery.task
-def async_sync_daily_data(start_date, end_date, stock_pool):
-    stock2local = Stock2Local(start_date=start_date, end_date=end_date)
-    stock2local.sync_daily_data(stock_pool=stock_pool)
-    return "Daily stock data syncing started"
 
 if __name__ == '__main__':
     # 初始化库表结构
