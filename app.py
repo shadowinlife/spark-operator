@@ -5,9 +5,9 @@ from apscheduler.triggers.cron import CronTrigger
 from flask import request
 from loguru import logger
 
-from app_init import app, db, scheduler
-from celery_app import async_sync_daily_data, async_sync_basic_info
+from app_init import app, db, scheduler, celery
 from strategy_box.micro_stock_strategy import MicroStockStrategy
+from tushare_local.stock_2_local import Stock2Local
 
 
 def debug_run():
@@ -54,6 +54,18 @@ def daily_job_before_open():
     # 在这里调用你的函数
     micro_s = MicroStockStrategy()
     micro_s.scheduler()
+
+
+@celery.task
+def async_sync_basic_info():
+    stock2local = Stock2Local()
+    stock2local.sync_basic_info()
+
+@celery.task
+def async_sync_daily_data(start_date, end_date, stock_pool):
+    stock2local = Stock2Local(start_date=start_date, end_date=end_date)
+    stock2local.sync_daily_data(stock_pool=stock_pool)
+    return "Daily stock data syncing started"
 
 if __name__ == '__main__':
     # 初始化库表结构
