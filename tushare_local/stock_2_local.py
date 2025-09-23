@@ -61,7 +61,7 @@ def cache_stock_data(start_date, end_date, stock_pool = None):
                 StockBasic.ts_code == stock_code).first()
             if ((listing_date is not None)
                 and (listing_date[0] is not None)
-                and (listing_date[0] > datetime.strptime(str(start_date), "%Y%m%d"))):
+                and (listing_date[0] > datetime.strptime(str(start_date), "%Y%m%d").date())):
                 start_date = listing_date[0].strftime("%Y%m%d")
             # 如果start_date和end_date的范围超过30天, 切成30天一段
             # akshare有频率限制, 每次请求后休息2秒
