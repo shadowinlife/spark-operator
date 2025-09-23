@@ -8,7 +8,11 @@ class StockBasic(db.Model):
 
     __table_args__ = (
         db.PrimaryKeyConstraint('ts_code'),
-        {'comment': '上市公司'}
+        {
+            'comment': '上市公司',
+            'mysql_charset': 'utf8mb4',
+            'mysql_collate': 'utf8mb4_unicode_ci'
+         }
     )
 
     ts_code = Column(String(20), primary_key=True, comment="TS代码")
@@ -34,7 +38,11 @@ class StockDailyData(db.Model):
     __tablename__ = "stock_daily_data"
     __table_args__ = (
         db.PrimaryKeyConstraint('ts_code', 'trade_date'),
-        {'comment': '股票每日行情及技术指标'}
+        {
+            'comment': '股票每日行情及技术指标',
+            'mysql_charset': 'utf8mb4',
+            'mysql_collate': 'utf8mb4_unicode_ci'
+         }
     )
 
     ts_code = Column(String(20), primary_key=True, comment="股票代码")  # 股票代码
