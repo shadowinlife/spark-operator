@@ -33,7 +33,7 @@ def stock_data_to_mysql(stock_code, start_date, end_date):
         logger.info(f"Syncing data for stock: {stock_code} {start_date} {end_date}")
         stmt = insert(StockDailyData).values(records)
         update_dict = {c.name: getattr(stmt.inserted, c.name)
-                       for c in StockBasic.__table__.columns
+                       for c in StockDailyData.__table__.columns
                        if c.name != 'ts_code' and c.name != 'trade_date'}
         stmt = stmt.on_duplicate_key_update(
             **update_dict
@@ -43,7 +43,7 @@ def stock_data_to_mysql(stock_code, start_date, end_date):
         logger.info(f"Completed syncing data for stock: {stock_code} "
                     f"from {start_date} to {end_date}")
     except Exception as e:
-        logger.error(f"Error fetching data for stock {stock_code}: {e}")
+        logger.error(f"Error fetching data for stock {stock_code}", e)
         db.session.rollback()
     finally:
         db.session.close()
