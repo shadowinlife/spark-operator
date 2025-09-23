@@ -36,7 +36,7 @@ def sync_basic_info():
 @app.route('/tushare/stockHistData', methods=['GET'])
 def storage_stock_hist_data():
     # 从Get中获取开始和结束日期
-    start_date = request.args.get('start', '19980101')
+    start_date = request.args.get('start', '20180101')
     end_date = request.args.get('end', datetime.now().strftime("%Y%m%d"))
     stock_list = request.args.get('stock', None)  # 逗号分隔的股票代码列表, 如果为空则同步所有股票
     logger.info(f"Syncing stock data from {start_date} to {end_date} for "
