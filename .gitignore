@@ -12,3 +12,4 @@ build/
 *.tmp
 *.rdb
 .vscode
+config.json

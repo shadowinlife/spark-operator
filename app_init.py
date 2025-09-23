@@ -6,12 +6,14 @@ from loguru import logger
 
 # 用于设置本地时区
 app = Flask(__name__)
+# app.py
+app.config.from_json('config.json')
+
 # 周期性调度
 app.config['SCHEDULER_API_ENABLED'] = True  # 可选，启用 API 管理界面
 
 # 数据库
 app.config['SCHEDULER_TIMEZONE'] = 'Asia/Shanghai'
-app.config['SQLALCHEMY_DATABASE_URI'] = 'mysql+pymysql://username:password@localhost/dbname'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 db = SQLAlchemy(app)
 
@@ -19,4 +21,4 @@ db = SQLAlchemy(app)
 scheduler = APScheduler()
 scheduler.init_app(app)
 logger.add("app.log", rotation="500 MB")
-pro = ts.pro_api(token = "721c8217452c08e56bc45fc435058139870f275eae084a2fcb802422")
+pro = ts.pro_api(token = app.config.get("TUSHARE_TOKEN"))
