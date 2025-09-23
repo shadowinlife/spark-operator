@@ -1,14 +1,16 @@
+import json
+
 import tushare as ts
 from flask import Flask
 from flask_apscheduler import APScheduler
 from flask_sqlalchemy import SQLAlchemy
 from loguru import logger
-from celery_app import make_celery
 
 # 用于设置本地时区
 app = Flask(__name__)
 # app.py
-app.config.from_json('config.json')
+with open('config.json') as f:
+    app.config.update(json.load(f))
 
 # 周期性调度
 app.config['SCHEDULER_API_ENABLED'] = True  # 可选，启用 API 管理界面
