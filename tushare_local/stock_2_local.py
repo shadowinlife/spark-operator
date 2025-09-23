@@ -46,10 +46,12 @@ def stock_data_to_mysql(stock_code, start_date, end_date):
         db.session.commit()
         logger.info(f"Completed syncing data for stock: {stock_code} "
                     f"from {start_date} to {end_date}")
+        return True
     except Exception as e:
         print(traceback.format_exc())
         logger.error(f"Error fetching data for stock {stock_code} {e}")
         db.session.rollback()
+        return False
     finally:
         db.session.close()
 
@@ -79,10 +81,10 @@ def cache_stock_data(start_date, end_date, stock_pool=None):
         # 如果差值小于等于1000天, 直接请求
         if delta <= 9000:
             logger.info(f"Syncing data in one go {start_date} to {end_date} for stock {stock_code}")
-            stock_data_to_mysql(stock_code, start_date, end_date)
+            sync_state = stock_data_to_mysql(stock_code, start_date, end_date)
             time.sleep(3)  # 控制频率
             logger.info(f"Completed syncing data for stock: {stock_code} "
-                        f"from {start_date} to {end_date}")
+                        f"from {start_date} to {end_date} {sync_state}")
         else:
             # 2000个交易日差不多是8年, 分段请求
             for i in range(0, delta, 9000):
@@ -90,8 +92,10 @@ def cache_stock_data(start_date, end_date, stock_pool=None):
                 segment_end = min(segment_start + timedelta(days=8999), end_dt)
                 logger.info(f"Syncing segment {segment_start.strftime('%Y%m%d')} "
                             f"to {segment_end.strftime('%Y%m%d')}")
-                stock_data_to_mysql(stock_code,
+                sync_state = stock_data_to_mysql(stock_code,
                                  segment_start.strftime("%Y%m%d"),
                                  segment_end.strftime("%Y%m%d"))
+                logger.info(f"Completed syncing data for stock: {stock_code} "
+                            f"from {segment_start} to {segment_end} {sync_state}")
                 time.sleep(3)
     logger.info("All stock data synced.")
