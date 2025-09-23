@@ -29,7 +29,8 @@ def cache_stock_data(stock_code, start_date, end_date):
         logger.info(f"Syncing data for stock: {stock_code} {start_date} {end_date}")
         stmt = insert(StockDailyData).values(records)
         update_dict = {c.name: getattr(stmt.inserted, c.name)
-                       for c in StockBasic.__table__.columns if c.name != 'ts_code' && c.name != 'trade_date'}
+                       for c in StockBasic.__table__.columns
+                       if c.name != 'ts_code' and c.name != 'trade_date'}
         stmt = stmt.on_duplicate_key_update(
             **update_dict
         )
