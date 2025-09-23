@@ -1,8 +1,6 @@
 # celery_app.py
 from celery import Celery
 
-from app_init import celery
-
 def make_celery(app):
     celery = Celery(
         app.import_name,

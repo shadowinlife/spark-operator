@@ -5,10 +5,13 @@ from apscheduler.triggers.cron import CronTrigger
 from flask import request
 from loguru import logger
 
-from app_init import app, db, scheduler, celery
+from app_init import app, db, scheduler
+from celery_app import make_celery
 from strategy_box.micro_stock_strategy import MicroStockStrategy
 from tushare_local.stock_2_local import Stock2Local
 
+# 初始化Celery
+celery = make_celery(app)
 
 def debug_run():
     logger.info("执行买入信号的策略")

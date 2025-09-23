@@ -9,8 +9,7 @@ from celery_app import make_celery
 app = Flask(__name__)
 # app.py
 app.config.from_json('config.json')
-# 初始化Celery
-celery = make_celery(app)
+
 # 周期性调度
 app.config['SCHEDULER_API_ENABLED'] = True  # 可选，启用 API 管理界面
 
