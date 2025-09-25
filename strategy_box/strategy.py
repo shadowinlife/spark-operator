@@ -24,6 +24,17 @@ class Strategy(ABC):
     def scheduler(self):
         pass
 
+    def get_current_week_day(self, week_day="monday"):
+        today = datetime.now()
+        week_days = dict(zip(("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"), range(7)))
+        delta_day = timedelta(days=1)
+        while today.weekday() != week_days[week_day]:
+            if today.weekday() > week_days[week_day]:
+                today -= delta_day
+            else:
+                today += delta_day
+        return today.strftime("%Y%m%d")
+
     def post_to_robot(self, message: str):
         if os.environ.get("ENV") == "dev":
             logger.info("Development environment detected, skipping message post.")

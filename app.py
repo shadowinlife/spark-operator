@@ -8,6 +8,7 @@ from loguru import logger
 
 from app_init import app, db, scheduler
 from strategy_box.micro_stock_strategy import MicroStockStrategy
+from strategy_box.micro_stock_strategy_vol import MicroStockStrategyVol
 from tushare_local.stock_2_local import cache_basic_info, cache_stock_data
 
 
@@ -16,6 +17,10 @@ def debug_run():
     micro_s = MicroStockStrategy()
     micro_s.execute()
     micro_s.daily_sell_monitor()
+
+    micro_vol = MicroStockStrategyVol()
+    micro_vol.execute()
+    micro_vol.daily_sell_monitor()
 
 @app.route('/strategy/<s>', methods=['GET'])
 def get_stock_list(s):
@@ -56,6 +61,9 @@ def daily_job_before_open():
     # 在这里调用你的函数
     micro_s = MicroStockStrategy()
     micro_s.scheduler()
+
+    micro_vol = MicroStockStrategyVol()
+    micro_vol.scheduler()
 
 
 if __name__ == '__main__':

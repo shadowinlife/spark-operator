@@ -16,17 +16,6 @@ class MicroStockStrategy(Strategy):
         logger.info("MicroStockStrategy init")
         self.redis_stock_pool = "micro_stock_strategy_ts_codes"
 
-    def get_current_week_day(self, week_day="monday"):
-        today = datetime.now()
-        week_days = dict(zip(("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"), range(7)))
-        delta_day = timedelta(days=1)
-        while today.weekday() != week_days[week_day]:
-            if today.weekday() > week_days[week_day]:
-                today -= delta_day
-            else:
-                today += delta_day
-        return today.strftime("%Y%m%d")
-
 
     def scheduler(self):
         today_date = datetime.now().strftime("%Y%m%d")
@@ -76,7 +65,7 @@ class MicroStockStrategy(Strategy):
         # 在markdown中追加当前日期和策略名称作为标题
         today_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         markdown_str = (f"### KK{today_str} 小市值抄底策略(稳健) - 市值最小\n" +
-                        f"\n{top_15_by_mv.to_markdown()}\n +"
+                        f"\n{top_15_by_mv.to_markdown()}\n\n" +
                         f"买入 {', '.join(to_buy) if to_buy else '无'}\n -" +
                         f"卖出 {', '.join(to_sell) if to_sell else '无'}\n")
         print(markdown_str)
