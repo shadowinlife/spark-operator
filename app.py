@@ -28,7 +28,9 @@ def get_stock_list(s):
     if s == "micro_stock":
         micro_s = MicroStockStrategy()
         micro_s.execute()
-        return "Micro Stock Strategy executed", 200
+        micro_vol = MicroStockStrategyVol()
+        micro_vol.execute()
+        return "Micro Stock Vol Strategy executed", 200
     else:
         return "Strategy not found", 404
 
