@@ -6,7 +6,7 @@ from apscheduler.triggers.cron import CronTrigger
 from flask import request
 from loguru import logger
 
-from app_init import app, db, scheduler
+from app_init import app, db, scheduler, pro
 from strategy_box.micro_stock_strategy import MicroStockStrategy
 from strategy_box.micro_stock_strategy_vol import MicroStockStrategyVol
 from tushare_local.stock_2_local import cache_basic_info, cache_stock_data
@@ -66,6 +66,27 @@ def daily_job_before_open():
 
     micro_vol = MicroStockStrategyVol()
     micro_vol.scheduler()
+
+
+# 使用 cron 调度器，设置每天 9:15 执行
+@scheduler.task(
+    trigger=CronTrigger(hour=18, minute=00),
+    id='daily_job_at_18_00',
+    name='每天18:00执行的同步任务'
+)
+def daily_job_before_open():
+    logger.info(f"同步数据 任务执行时间：{datetime.now(pytz.timezone('Asia/Shanghai'))}")
+    current_date = datetime.now().strftime("%Y%m%d")
+    df = pro.trade_cal(cal_date=current_date)
+    if df['is_open'].values[0] == 1:
+        logger.info(f"今天是交易日, 同步数据 {current_date}")
+        # 同步当天的股票数据
+        today_dt = datetime.now(pytz.timezone('Asia/Shanghai')).strftime("%Y%m%d")
+        cache_stock_data(start_date=datetime.now().strftime("%Y%m%d"),
+                         end_date=datetime.now().strftime("%Y%m%d"))
+    else:
+        logger.info(f"今天不是交易日, 不同步数据 {current_date}")
+
 
 
 if __name__ == '__main__':
