@@ -9,6 +9,7 @@ from loguru import logger
 from app_init import app, db, scheduler, pro
 from strategy_box.micro_stock_strategy import MicroStockStrategy
 from strategy_box.micro_stock_strategy_vol import MicroStockStrategyVol
+from strategy_top_bottom.major_top import MajorTop
 from tushare_local.stock_2_local import cache_basic_info, cache_stock_data
 
 
@@ -67,12 +68,16 @@ def daily_job_before_open():
     micro_vol = MicroStockStrategyVol()
     micro_vol.scheduler()
 
+    major_top = MajorTop()
+    major_top.major_top_by_vol()
+    major_top.major_top_margin()
+    return "Daily job executed", 200
 
 # 使用 cron 调度器，设置每天 9:15 执行
 @scheduler.task(
-    trigger=CronTrigger(hour=18, minute=00),
-    id='daily_job_at_18_00',
-    name='每天18:00执行的同步任务'
+    trigger=CronTrigger(hour=22, minute=00),
+    id='daily_job_at_22_00',
+    name='每天22:00执行的同步任务'
 )
 def daily_job_before_open():
     logger.info(f"同步数据 任务执行时间：{datetime.now(pytz.timezone('Asia/Shanghai'))}")

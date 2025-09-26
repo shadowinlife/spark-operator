@@ -13,3 +13,4 @@ build/
 *.rdb
 .vscode
 config.json
+test.py
