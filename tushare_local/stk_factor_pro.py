@@ -1,0 +1,75 @@
+from datetime import datetime, timedelta
+
+from loguru import logger
+from tablestore import INF_MAX, INF_MIN, Direction
+
+from app_init import pro, ots_client
+from tushare_local import ots_utils
+
+
+def get_start_date(ts_code):
+    index_name = "stk_factor_pro_code_date"
+    # 构造主键范围
+    inclusive_start_primary_key = [
+        ('ts_code', ts_code),
+        ('trade_date', INF_MAX)
+    ]
+    exclusive_end_primary_key = [
+        ('ts_code', ts_code),
+        ('trade_date', INF_MIN)
+    ]
+    # 确认table中这个ts_code的最大trade_date
+    consumed, next_start_primary_key, row_list, next_token = ots_client.get_range(index_name,
+                                                                                  direction=Direction.BACKWARD,
+                                                                                  inclusive_start_primary_key=inclusive_start_primary_key,
+                                                                                  exclusive_end_primary_key=exclusive_end_primary_key,
+                                                                                  limit=1
+                                                                                  )
+    logger.info(f"Fetch existing stk factor records for {ts_code}, got {len(row_list)} rows "
+                f"consumed {consumed.read} read CU")
+    if len(row_list) > 0:
+        max_trade_date = row_list[0].primary_key[1][1]
+        logger.info(f"Max trade_date for {ts_code} is {max_trade_date}")
+        max_trade_date = datetime.strptime(str(max_trade_date), "%Y%m%d").date()
+        # max_trade_date加一天
+        next_trade_date = (max_trade_date.replace(day=max_trade_date.day) +
+                          timedelta(days=1)).strftime("%Y%m%d")
+        return next_trade_date
+    else:
+        return None
+
+def cache_stk_factor_pro(ts_codes=None, start_date=None):
+    table_name = "stk_factor_pro"
+    """Sync basic stock info to local database"""
+    if ts_codes is None:
+        df = pro.query('stock_basic', fields=["ts_code"])
+        ts_codes = df['ts_code'].tolist()
+    for ts_code in ts_codes:
+        if start_date is not None:
+            df = pro.query('stk_factor_pro', ts_code=ts_code, start_date=start_date)
+        elif (max_trade_date := get_start_date(ts_code)) is not None:
+            # 如果有数据，增量更新，从max_trade_date的下一个交易日开始
+            df = pro.query('stk_factor_pro', ts_code=ts_code, start_date=max_trade_date)
+        else:
+            # 获取全量数据
+            df = pro.query('stk_factor_pro', ts_code=ts_code)
+        # 把trade_date从 yyyyddmm格式转为一个int
+        df = df.assign(trade_date=df['trade_date'].astype(int))
+        # df按照trade_date从小到大排序
+        df = df.sort_values(by='trade_date', ascending=True).reset_index(drop=True)
+        if df.empty:
+            logger.info(f"No new stk factor records for {ts_code}")
+            continue
+        records = df.to_dict(orient='records')
+        logger.info(f"Fetched {len(records)} stk factor records for {ts_code}")
+
+        # 把records切割为200条一组，分批插入
+        for i in range(0, len(records), 200):
+            batch = records[i:i + 200]
+            start_insert_date = batch[0]['trade_date']
+            end_insert_date = batch[-1]['trade_date']
+            logger.info(f"Inserting records for {ts_code} from {start_insert_date} to {end_insert_date}, "
+                        f"total {len(batch)} records")
+            ots_utils.batch_insert_rows(table_name,
+                                        batch,
+                                        primaryKey=['trade_date', 'ts_code'])

@@ -6,11 +6,11 @@ from apscheduler.triggers.cron import CronTrigger
 from flask import request
 from loguru import logger
 
-from app_init import app, db, scheduler, pro
+from app_init import app, scheduler, pro
 from strategy_box.micro_stock_strategy import MicroStockStrategy
 from strategy_box.micro_stock_strategy_vol import MicroStockStrategyVol
 from strategy_top_bottom.major_top import MajorTop
-from tushare_local.stock_2_local import cache_basic_info, cache_stock_data
+from tushare_local import stock_basic, stk_factor_pro
 
 
 def debug_run():
@@ -35,11 +35,6 @@ def get_stock_list(s):
     else:
         return "Strategy not found", 404
 
-@app.route('/tushare/syncBasicInfo', methods=['GET'])
-def sync_basic_info():
-    logger.info("Syncing basic stock info")
-    multiprocessing.Process(target=cache_basic_info).start()
-    return "Basic stock info syncing started", 200
 
 @app.route('/tushare/stockHistData', methods=['GET'])
 def storage_stock_hist_data():
@@ -49,7 +44,7 @@ def storage_stock_hist_data():
     stock_list = request.args.get('stock', None)  # 逗号分隔的股票代码列表, 如果为空则同步所有股票
     logger.info(f"Syncing stock data from {start_date} to {end_date} for "
                 f"stocks: {stock_list if stock_list else 'All Stocks'}")
-    multiprocessing.Process(target=cache_stock_data,
+    multiprocessing.Process(target= stock_basic.cache_stock_basic(),
                             args=(start_date, end_date, stock_list.split(',') if stock_list else None)).start()
     return f"Stock data syncing from {start_date} to {end_date}", 200
 
@@ -84,18 +79,12 @@ def daily_job_before_open():
     df = pro.trade_cal(cal_date=current_date)
     if df['is_open'].values[0] == 1:
         logger.info(f"今天是交易日, 同步数据 {current_date}")
-        # 同步当天的股票数据
-        cache_stock_data(start_date=datetime.now().strftime("%Y%m%d"),
-                         end_date=datetime.now().strftime("%Y%m%d"))
     else:
         logger.info(f"今天不是交易日, 不同步数据 {current_date}")
 
 
 
 if __name__ == '__main__':
-    # 初始化库表结构
-    with app.app_context():
-        db.create_all()
-    scheduler.start()
-    app.run()
+   stock_basic.cache_stock_basic()
+   stk_factor_pro.cache_stk_factor_pro(ts_codes=["000725.SZ"])
 
