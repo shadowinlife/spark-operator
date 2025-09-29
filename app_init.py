@@ -1,10 +1,8 @@
 import json
-import os
 
 import tushare as ts
 from flask import Flask
 from flask_apscheduler import APScheduler
-from flask_sqlalchemy import SQLAlchemy
 from loguru import logger
 from tablestore import OTSClient
 
@@ -23,7 +21,12 @@ app.config['SCHEDULER_TIMEZONE'] = 'Asia/Shanghai'
 # 初始化调度组件
 scheduler = APScheduler()
 scheduler.init_app(app)
+scheduler.start()
+
+# loguru logger
 logger.add("app.log", rotation="500 MB")
+
+# tushare pro
 pro = ts.pro_api(token = app.config.get("TUSHARE_TOKEN"))
 
 # table_store

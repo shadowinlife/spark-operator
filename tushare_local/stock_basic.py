@@ -1,9 +1,13 @@
-from loguru import logger
+"""
+股票基本信息表 https://tushare.pro/document/2?doc_id=25
+"""
 
+from loguru import logger
 from app_init import pro
-from tushare_local import ots_utils
+import ots_utils
 
 table_name = "stock_basic"
+
 
 def cache_stock_basic():
     """Sync basic stock info to local database"""
@@ -23,11 +27,9 @@ def cache_stock_basic():
     ])
     records = df.to_dict(orient='records')
     logger.info(f"Fetched {len(records)} stock basic records")
-    for r in records:
-        ots_utils.insert_row(table_name,
-                             r,
-                             primaryKey=['ts_code'])
-
-
-
-
+    for i in range(0, len(records), 200):
+        batch = records[i:i + 200]
+        ots_utils.batch_insert_rows(table_name,
+                                    batch,
+                                    primaryKey=['ts_code'])
+    logger.info("Completed caching stock basic info")

@@ -3,7 +3,7 @@ from datetime import datetime
 
 import pytz
 from apscheduler.triggers.cron import CronTrigger
-from flask import request
+from flask import request, has_request_context
 from loguru import logger
 
 from app_init import app, scheduler
@@ -12,16 +12,6 @@ from strategy_box.micro_stock_strategy_vol import MicroStockStrategyVol
 from strategy_top_bottom.major_top import MajorTop
 from tushare_local import stk_factor_pro
 
-
-def debug_run():
-    logger.info("执行买入信号的策略")
-    micro_s = MicroStockStrategy()
-    micro_s.execute()
-    micro_s.daily_sell_monitor()
-
-    micro_vol = MicroStockStrategyVol()
-    micro_vol.execute()
-    micro_vol.daily_sell_monitor()
 
 @app.route('/strategy/<s>', methods=['GET'])
 def get_stock_list(s):
@@ -63,6 +53,12 @@ def daily_job_before_open():
 )
 @app.route('/tushare/sync/stk_factor_pro', methods=['GET', 'POST'])
 def sync_data_from_tushare():
+    if not has_request_context():
+        # 定时任务上下文，使用默认参数
+        logger.info(f"同步数据 任务执行时间：{datetime.now(pytz.timezone('Asia/Shanghai'))}（定时任务）")
+        stk_factor_pro.cache_stk_factor_pro()
+        return
+    # 手动触发上下文
     run_in_backend = request.form.get("RunInBackend", "false").lower() == "true"
     if request.form.get("StartDate", None) is not None:
         start_date = request.form.get("StartDate")

@@ -1,11 +1,13 @@
+"""
+股票技术面因子(专业版) https://tushare.pro/document/2?doc_id=328
+"""
+
 import time
 from datetime import datetime, timedelta
-
 from loguru import logger
 from tablestore import INF_MAX, INF_MIN, Direction
-
 from app_init import pro, ots_client
-from tushare_local import ots_utils
+import ots_utils
 
 
 def get_start_date(ts_code):
@@ -34,10 +36,11 @@ def get_start_date(ts_code):
         max_trade_date = datetime.strptime(str(max_trade_date), "%Y%m%d").date()
         # max_trade_date加一天
         next_trade_date = (max_trade_date.replace(day=max_trade_date.day) +
-                          timedelta(days=1)).strftime("%Y%m%d")
+                           timedelta(days=1)).strftime("%Y%m%d")
         return next_trade_date
     else:
         return None
+
 
 def cache_stk_factor_pro(ts_codes=None, start_date=None):
     table_name = "stk_factor_pro"
