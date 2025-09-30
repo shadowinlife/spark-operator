@@ -12,6 +12,27 @@ from app_init import pro, ots_client, engine_ts
 import db_utils
 
 
+
+def stk_factor_pro_to_mysql_daily(trade_date=None):
+    """
+    每日更新股票技术面因子(专业版)数据到本地数据库
+    :param trade_date: 交易日期格式YYYYMMDD
+    """
+    if trade_date is None:
+        trade_date = datetime.now().strftime("%Y%m%d")
+    table_name = "stk_factor_pro"
+    logger.info("Starting daily update for stk_factor_pro today is {}", trade_date)
+    df = pro.query('stk_factor_pro', trade_date=trade_date)
+    # 把trade_date从 yyyyddmm格式转为一个int
+    df = df.assign(trade_date=df['trade_date'].astype(int))
+    # df按照trade_date从小到大排序
+    df = df.sort_values(by='trade_date', ascending=True).reset_index(drop=True)
+    dtype = db_utils.infer_sqlalchemy_types(df)
+    logger.info(f"Fetched {len(df)} stk factor records for {trade_date}, inserting into MySQL")
+    df.to_sql(name=table_name, con=engine_ts, index=False,
+              if_exists='append', chunksize=5000, dtype=dtype)
+    logger.info(f"Inserted {len(df)} stk factor records for {trade_date} into MySQL")
+
 def stk_factor_pro_to_mysql(ts_codes=None, start_date=None):
     table_name = "stk_factor_pro"
     """Sync basic stock info to local database"""

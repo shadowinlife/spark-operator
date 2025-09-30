@@ -56,17 +56,17 @@ def sync_data_from_tushare():
     if not has_request_context():
         # 定时任务上下文，使用默认参数
         logger.info(f"同步数据 任务执行时间：{datetime.now(pytz.timezone('Asia/Shanghai'))}（定时任务）")
-        stk_factor_pro.stk_factor_pro_to_mysql()
+        stk_factor_pro.stk_factor_pro_to_mysql_daily()
         return "Sync job scheduled in background", 200
     # 手动触发上下文
     run_in_backend = request.form.get("RunInBackend", "false").lower() == "true"
     if run_in_backend:
         logger.info("后台执行同步任务")
-        multiprocessing.Process(target=stk_factor_pro.stk_factor_pro_to_mysql).start()
+        multiprocessing.Process(target=stk_factor_pro.stk_factor_pro_to_mysql_daily).start()
         return "Sync job scheduled in background", 200
     else:
         logger.info(f"同步数据 任务执行时间：{datetime.now(pytz.timezone('Asia/Shanghai'))}")
-        stk_factor_pro.stk_factor_pro_to_mysql()
+        stk_factor_pro.stk_factor_pro_to_mysql_daily()
         return "Sync job executed", 200
 
 if __name__ == '__main__':
