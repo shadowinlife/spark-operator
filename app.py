@@ -56,8 +56,8 @@ def sync_data_from_tushare():
     if not has_request_context():
         # 定时任务上下文，使用默认参数
         logger.info(f"同步数据 任务执行时间：{datetime.now(pytz.timezone('Asia/Shanghai'))}（定时任务）")
-        stk_factor_pro.cache_stk_factor_pro()
-        return
+        stk_factor_pro.stk_factor_pro_to_mysql()
+        return "Sync job scheduled in background", 200
     # 手动触发上下文
     run_in_backend = request.form.get("RunInBackend", "false").lower() == "true"
     if request.form.get("StartDate", None) is not None:
@@ -70,11 +70,11 @@ def sync_data_from_tushare():
         ts_codes = None
     if run_in_backend:
         logger.info("后台执行同步任务")
-        multiprocessing.Process(target=stk_factor_pro.cache_stk_factor_pro, args=(ts_codes, start_date)).start()
+        multiprocessing.Process(target=stk_factor_pro.stk_factor_pro_to_mysql, args=(ts_codes, start_date)).start()
         return "Sync job scheduled in background", 200
     else:
         logger.info(f"同步数据 任务执行时间：{datetime.now(pytz.timezone('Asia/Shanghai'))}")
-        stk_factor_pro.cache_stk_factor_pro(ts_codes=ts_codes, start_date=start_date)
+        stk_factor_pro.stk_factor_pro_to_mysql(ts_codes=ts_codes, start_date=start_date)
         return "Sync job executed", 200
 
 if __name__ == '__main__':

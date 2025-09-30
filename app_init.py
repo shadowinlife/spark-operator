@@ -4,6 +4,7 @@ import tushare as ts
 from flask import Flask
 from flask_apscheduler import APScheduler
 from loguru import logger
+from sqlalchemy import create_engine
 from tablestore import OTSClient
 
 # 用于设置本地时区
@@ -40,3 +41,8 @@ access_key_secret = app.config.get("TABLESTORE_ACCESS_KEY_SECRET")
 
 # 初始化表格存储客户端
 ots_client = OTSClient(endpoint, access_key_id, access_key_secret, instance_name)
+
+# 创建sqlarchemy client
+import pymysql
+pymysql.install_as_MySQLdb()
+engine_ts = create_engine(app.config.get("MSYQL_URL"))
