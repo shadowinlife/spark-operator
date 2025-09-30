@@ -60,21 +60,13 @@ def sync_data_from_tushare():
         return "Sync job scheduled in background", 200
     # 手动触发上下文
     run_in_backend = request.form.get("RunInBackend", "false").lower() == "true"
-    if request.form.get("StartDate", None) is not None:
-        start_date = request.form.get("StartDate")
-    else:
-        start_date = "20120101"
-    if request.form.get("TsCodes", None) is not None:
-        ts_codes = request.form.get("TsCodes").split(",")
-    else:
-        ts_codes = None
     if run_in_backend:
         logger.info("后台执行同步任务")
-        multiprocessing.Process(target=stk_factor_pro.stk_factor_pro_to_mysql, args=(ts_codes, start_date)).start()
+        multiprocessing.Process(target=stk_factor_pro.stk_factor_pro_to_mysql).start()
         return "Sync job scheduled in background", 200
     else:
         logger.info(f"同步数据 任务执行时间：{datetime.now(pytz.timezone('Asia/Shanghai'))}")
-        stk_factor_pro.stk_factor_pro_to_mysql(ts_codes=ts_codes, start_date=start_date)
+        stk_factor_pro.stk_factor_pro_to_mysql()
         return "Sync job executed", 200
 
 if __name__ == '__main__':
