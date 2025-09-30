@@ -28,10 +28,10 @@ def stk_factor_pro_to_mysql_daily(trade_date=None):
     # df按照trade_date从小到大排序
     df = df.sort_values(by='trade_date', ascending=True).reset_index(drop=True)
     dtype = db_utils.infer_sqlalchemy_types(df)
-    logger.info(f"Fetched {len(df)} stk factor records for {trade_date}, inserting into MySQL")
+    logger.info(f"Fetched {df.shape[0]} stk factor records for {trade_date}, inserting into MySQL")
     df.to_sql(name=table_name, con=engine_ts, index=False,
               if_exists='append', chunksize=5000, dtype=dtype)
-    logger.info(f"Inserted {len(df)} stk factor records for {trade_date} into MySQL")
+    logger.info(f"Inserted {df.shape[0]} stk factor records for {trade_date} into MySQL")
 
 def stk_factor_pro_to_mysql(ts_codes=None, start_date=None):
     table_name = "stk_factor_pro"
@@ -77,10 +77,10 @@ def stk_factor_pro_to_mysql(ts_codes=None, start_date=None):
             logger.info(f"No new stk factor records for {ts_code}")
             continue
         dtype = db_utils.infer_sqlalchemy_types(df)
-        logger.info(f"Fetched {len(df)} stk factor records for {ts_code}, inserting into MySQL")
+        logger.info(f"Fetched {df.shape[0]} stk factor records for {ts_code}, inserting into MySQL")
         df.to_sql(name=table_name, con=engine_ts, index=False,
                   if_exists='append', chunksize=5000, dtype=dtype)
-        logger.info(f"Inserted {len(df)} stk factor records for {ts_code} into MySQL")
+        logger.info(f"Inserted {df.shape[0]} stk factor records for {ts_code} into MySQL")
 
 
 @DeprecationWarning

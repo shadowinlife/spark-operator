@@ -17,7 +17,7 @@ def top_statics(trade_date = None):
     df = df[df['ts_code'].str.endswith(('.SZ', '.SH'))]
     total_amount = df['amount'].sum()
     # top 5%是多少只股票, 向上取整
-    top_5_count = int(len(df) * 0.05) + 1
+    top_5_count = int(df.shape[0] * 0.05) + 1
     # 按amount从大到小排序
     df = df.sort_values(by='amount', ascending=False).reset_index(drop=True)
     top_5_df = df.head(top_5_count)

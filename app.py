@@ -10,7 +10,7 @@ from app_init import app, scheduler
 from strategy_box.micro_stock_strategy import MicroStockStrategy
 from strategy_box.micro_stock_strategy_vol import MicroStockStrategyVol
 from strategy_top_bottom.major_top import MajorTop
-from tushare_local import stk_factor_pro
+from tushare_local import stk_factor_pro, margin_detail, margin
 
 
 @app.route('/strategy/<s>', methods=['GET'])
@@ -57,6 +57,9 @@ def sync_data_from_tushare():
         # 定时任务上下文，使用默认参数
         logger.info(f"同步数据 任务执行时间：{datetime.now(pytz.timezone('Asia/Shanghai'))}（定时任务）")
         stk_factor_pro.stk_factor_pro_to_mysql_daily()
+        margin_detail.margin_detail_to_mysql()
+        margin.margin_to_mysql()
+
         return "Sync job scheduled in background", 200
     # 手动触发上下文
     run_in_backend = request.form.get("RunInBackend", "false").lower() == "true"

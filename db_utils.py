@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 import pandas as pd
 from loguru import logger
 from sqlalchemy import *
@@ -12,7 +14,7 @@ def infer_sqlalchemy_types(df):
         if pd.api.types.is_integer_dtype(dtype):
             dtype_map[col] = Integer()
         elif pd.api.types.is_float_dtype(dtype):
-            dtype_map[col] = DECIMAL()
+            dtype_map[col] = DECIMAL(20, 2)
         elif pd.api.types.is_bool_dtype(dtype):
             dtype_map[col] = Boolean()
         elif pd.api.types.is_datetime64_any_dtype(dtype):
@@ -21,6 +23,15 @@ def infer_sqlalchemy_types(df):
             # 默认用 String(16)
             dtype_map[col] = String(16)
     return dtype_map
+
+def split_dates(start_date, end_date, delta_days=3000):
+    result = []
+    current = start_date
+    while current < end_date:
+        next_date = min(current + timedelta(days=delta_days), end_date)
+        result.append((current, next_date))
+        current = next_date + timedelta(days=1)
+    return result
 
 @DeprecationWarning
 def insert_row(table_name, d: {}, primaryKey: list):
