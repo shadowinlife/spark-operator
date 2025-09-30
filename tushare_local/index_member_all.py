@@ -23,6 +23,7 @@ def index_member_all_to_mysql():
     logger.info("Completed caching index member all info")
 
 
+@DeprecationWarning
 def index_member_all_to_ots():
     """Sync index member info to local database"""
     table_name = "index_member_all"

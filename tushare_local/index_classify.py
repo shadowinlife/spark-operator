@@ -37,6 +37,8 @@ def index_classify_to_mysql():
     df.to_sql(table_name, con=engine_ts, if_exists='replace', index=False, dtype=dtype, chunksize=5000)
     logger.info("Completed caching index classify info")
 
+
+@DeprecationWarning
 def index_classify_to_ots():
     """Sync index classify info to local database"""
 

@@ -31,6 +31,8 @@ def stock_basic_to_mysql():
     df.to_sql(table_name, con=engine_ts, if_exists='replace', index=False, dtype=dtype, chunksize=5000)
     logger.info("Completed caching stock basic info")
 
+
+@DeprecationWarning
 def stock_basic_to_ots():
     """Sync basic stock info to local database"""
     df = pro.query('stock_basic', fields=[

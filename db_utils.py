@@ -22,6 +22,7 @@ def infer_sqlalchemy_types(df):
             dtype_map[col] = String(16)
     return dtype_map
 
+@DeprecationWarning
 def insert_row(table_name, d: {}, primaryKey: list):
     logger.debug(d)
     try:
@@ -45,6 +46,7 @@ def insert_row(table_name, d: {}, primaryKey: list):
                                                                                                   e.get_error_message(),
                                                                                                   e.get_request_id()))
 
+@DeprecationWarning
 def batch_insert_rows(table_name, dicts: list, primaryKey: list):
     put_row_items = []
     for d in dicts:

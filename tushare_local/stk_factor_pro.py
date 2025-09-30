@@ -61,6 +61,8 @@ def stk_factor_pro_to_mysql(ts_codes=None, start_date=None):
                   if_exists='append', chunksize=5000, dtype=dtype)
         logger.info(f"Inserted {len(df)} stk factor records for {ts_code} into MySQL")
 
+
+@DeprecationWarning
 def stk_factor_pro_to_ots(ts_codes=None, start_date=None):
     table_name = "stk_factor_pro"
     """Sync basic stock info to local database"""
