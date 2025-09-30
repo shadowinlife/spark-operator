@@ -51,11 +51,11 @@ def cache_stk_factor_pro(ts_codes=None, start_date=None):
     for ts_code in ts_codes:
         time.sleep(2)  # 避免频率限制
         logger.info(f"Processing stk factor for {ts_code}")
-        if start_date is not None:
-            df = pro.query('stk_factor_pro', ts_code=ts_code, start_date=start_date)
-        elif (max_trade_date := get_start_date(ts_code)) is not None:
+        if (max_trade_date := get_start_date(ts_code)) is not None:
             # 如果有数据，增量更新，从max_trade_date的下一个交易日开始
             df = pro.query('stk_factor_pro', ts_code=ts_code, start_date=max_trade_date)
+        elif start_date is not None:
+            df = pro.query('stk_factor_pro', ts_code=ts_code, start_date=start_date)
         else:
             # 获取全量数据
             df = pro.query('stk_factor_pro', ts_code=ts_code)
