@@ -66,8 +66,9 @@ def stk_factor_pro_to_mysql(ts_codes=None, start_date=None):
             logger.info(f"Max trade_date for {ts_code} in MySQL is {max_trade_date}, start_date set to {start_date}")
         elif start_date is None:
             # 如果有数据，增量更新，从max_trade_date的下一个交易日开始
+            logger.info(f"No existing data for {ts_code} in MySQL, fetching all data")
             start_date = "20100101"
-
+        logger.info(f"Fetching stk factor data for {ts_code} from {start_date}")
         df = pro.query('stk_factor_pro', ts_code=ts_code, start_date=start_date)
         # 把trade_date从 yyyyddmm格式转为一个int
         df = df.assign(trade_date=df['trade_date'].astype(int))
