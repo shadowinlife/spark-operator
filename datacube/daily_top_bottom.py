@@ -13,7 +13,7 @@ def top5_amount_static(start_trade_date = None, end_trade_date = None):
     :param end_trade_date:
     :return:
     """
-    sql = (f"SELECT ts_code, amount FROM stk_factor_pro WHERE trade_date >= {start_trade_date} "
+    sql = (f"SELECT ts_code, trade_date, amount FROM stk_factor_pro WHERE trade_date >= {start_trade_date} "
            f"AND trade_date <= {end_trade_date}")
     df = pd.read_sql_query(sql, engine_ts)
     if df.empty:
@@ -52,7 +52,7 @@ def calculate_top5_ratio(_df, trade_date):
     top_5_df = _df.head(top_5_count)
     top_5_amount = top_5_df['amount'].sum()
     top_5_ratio = top_5_amount / total_amount
-    print(f"On {trade_date}, total trading amount: {total_amount/1e8:.2f} billion, "
+    logger.info(f"On {trade_date}, total trading amount: {total_amount/1e8:.2f} billion, "
           f"top 5% stocks count: {top_5_count}, "
           f"top 5% amount: {top_5_amount/1e8:.2f} billion, "
           f"top 5% ratio: {top_5_ratio:.2%}")
