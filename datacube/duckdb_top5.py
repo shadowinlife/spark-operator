@@ -1,5 +1,5 @@
 import pandas as pd
-from duckdb import duckdb
+import duckdb
 
 from app_init import engine_ts
 
