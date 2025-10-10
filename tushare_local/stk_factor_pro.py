@@ -17,6 +17,7 @@ def stk_factor_pro_to_mysql_daily(trade_date=None):
     每日更新股票技术面因子(专业版)数据到本地数据库
     :param trade_date: 交易日期格式YYYYMMDD
     """
+    logger.info("Starting daily update for stk_factor_pro")
     if trade_date is None:
         sql = "SELECT MAX(trade_date) AS max_date FROM stk_factor_pro"
         df_existing = pd.read_sql_query(sql, engine_ts)
@@ -45,6 +46,7 @@ def stk_factor_pro_to_mysql_daily(trade_date=None):
     df.to_sql(name=table_name, con=engine_ts, index=False,
               if_exists='append', chunksize=5000, dtype=dtype)
     logger.info(f"Inserted {df.shape[0]} stk factor records for {trade_date} into MySQL")
+    return None
 
 def stk_factor_pro_to_mysql(ts_codes=None, start_date=None):
     table_name = "stk_factor_pro"
