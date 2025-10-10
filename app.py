@@ -56,9 +56,18 @@ def sync_data_from_tushare():
 @auto_try_catch
 @app.route('/cube/daily_compute', methods=['GET', 'POST'])
 def cube_daily_compute():
-    calculate_margin_radio_daily()
-    calculate_top5_amount_daily()
-    return "Cube daily compute executed", 200
+    run_in_backend = request.form.get("RunInBackend", "false").lower() == "true"
+    logger.info(f"RunInBackend: {run_in_backend}")
+    if run_in_backend:
+        logger.info("后台执行数据计算任务")
+        multiprocessing.Process(target=calculate_margin_radio_daily).start()
+        multiprocessing.Process(target=calculate_top5_amount_daily).start()
+        return "Cube daily compute scheduled in background", 200
+    else:
+        logger.info(f"数据计算 任务执行时间：{datetime.now(pytz.timezone('Asia/Shanghai'))}")
+        calculate_margin_radio_daily()
+        calculate_top5_amount_daily()
+        return "Cube daily compute executed", 200
 
 if __name__ == '__main__':
    app.run(host="0.0.0.0", port=2333)
