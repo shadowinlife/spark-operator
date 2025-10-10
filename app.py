@@ -15,13 +15,8 @@ from tushare_local import stk_factor_pro, margin_detail, margin
 
 
 # 使用 cron 调度器，设置每天 9:15 执行
-@scheduler.task(
-    trigger=CronTrigger(hour=9, minute=15),
-    id='daily_job_at_9_15',
-    name='每天9:15执行的任务'
-)
 @auto_try_catch
-@app.route('/tushare/daily', methods=['GET'])
+@app.route('/strategy/daily', methods=['GET'])
 def daily_job_before_open():
     logger.info(f"任务执行时间：{datetime.now(pytz.timezone('Asia/Shanghai'))}")
     # 在这里调用你的函数
@@ -36,11 +31,6 @@ def daily_job_before_open():
 
 
 # 使用 cron 调度器，设置每天 9:15 执行
-@scheduler.task(
-    trigger=CronTrigger(hour=22, minute=00),
-    id='daily_job_at_22_00',
-    name='每天22:00执行的同步任务'
-)
 @auto_try_catch
 @app.route('/tushare/sync/stk_factor_pro', methods=['GET', 'POST'])
 def sync_data_from_tushare():
