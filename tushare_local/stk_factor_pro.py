@@ -7,10 +7,9 @@ from datetime import datetime, timedelta
 
 import pandas as pd
 from loguru import logger
-from tablestore import INF_MAX, INF_MIN, Direction
-from app_init import pro, ots_client, engine_ts
-import db_utils
 
+import db_utils
+from app_init import pro, engine_ts
 
 
 def stk_factor_pro_to_mysql_daily(trade_date=None):

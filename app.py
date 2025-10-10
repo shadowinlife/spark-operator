@@ -59,13 +59,14 @@ def sync_data_from_tushare():
         stk_factor_pro.stk_factor_pro_to_mysql_daily()
         margin_detail.margin_detail_to_mysql()
         margin.margin_to_mysql()
-
         return "Sync job scheduled in background", 200
     # 手动触发上下文
     run_in_backend = request.form.get("RunInBackend", "false").lower() == "true"
     if run_in_backend:
         logger.info("后台执行同步任务")
         multiprocessing.Process(target=stk_factor_pro.stk_factor_pro_to_mysql_daily).start()
+        multiprocessing.Process(target=margin_detail.margin_detail_to_mysql).start()
+        multiprocessing.Process(target=margin.margin_to_mysql).start()
         return "Sync job scheduled in background", 200
     else:
         logger.info(f"同步数据 任务执行时间：{datetime.now(pytz.timezone('Asia/Shanghai'))}")
