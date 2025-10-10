@@ -8,6 +8,6 @@ keepalive = 2
 max_requests = 100
 max_requests_jitter = 100
 preload_app = True
-daemon = True
+daemon = False
 # 进程名称（便于 ps 查看）
 proc_name = "myflaskapp"
