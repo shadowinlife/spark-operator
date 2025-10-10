@@ -7,23 +7,12 @@ from flask import request, has_request_context
 from loguru import logger
 
 from app_init import app, scheduler
+from db_utils import auto_try_catch
 from strategy_box.micro_stock_strategy import MicroStockStrategy
 from strategy_box.micro_stock_strategy_vol import MicroStockStrategyVol
 from strategy_top_bottom.major_top import MajorTop
 from tushare_local import stk_factor_pro, margin_detail, margin
 
-
-@app.route('/strategy/<s>', methods=['GET'])
-def get_stock_list(s):
-    # 找到对应的策略
-    if s == "micro_stock":
-        micro_s = MicroStockStrategy()
-        micro_s.execute()
-        micro_vol = MicroStockStrategyVol()
-        micro_vol.execute()
-        return "Micro Stock Vol Strategy executed", 200
-    else:
-        return "Strategy not found", 404
 
 # 使用 cron 调度器，设置每天 9:15 执行
 @scheduler.task(
@@ -31,21 +20,18 @@ def get_stock_list(s):
     id='daily_job_at_9_15',
     name='每天9:15执行的任务'
 )
+@auto_try_catch
 @app.route('/tushare/daily', methods=['GET'])
 def daily_job_before_open():
     logger.info(f"任务执行时间：{datetime.now(pytz.timezone('Asia/Shanghai'))}")
     # 在这里调用你的函数
-    try:
-        micro_s = MicroStockStrategy()
-        micro_s.scheduler()
-        micro_vol = MicroStockStrategyVol()
-        micro_vol.scheduler()
-        major_top = MajorTop()
-        major_top.major_top_by_vol()
-        major_top.major_top_margin()
-    except Exception as e:
-        logger.error(f"Error executing daily job: {e}")
-        return f"Error executing daily job: {e}", 500
+    micro_s = MicroStockStrategy()
+    micro_s.scheduler()
+    micro_vol = MicroStockStrategyVol()
+    micro_vol.scheduler()
+    major_top = MajorTop()
+    major_top.major_top_by_vol()
+    major_top.major_top_margin()
     return "Daily job executed", 200
 
 
@@ -55,6 +41,7 @@ def daily_job_before_open():
     id='daily_job_at_22_00',
     name='每天22:00执行的同步任务'
 )
+@auto_try_catch
 @app.route('/tushare/sync/stk_factor_pro', methods=['GET', 'POST'])
 def sync_data_from_tushare():
     if not has_request_context():
