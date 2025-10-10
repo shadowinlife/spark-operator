@@ -35,13 +35,17 @@ def get_stock_list(s):
 def daily_job_before_open():
     logger.info(f"任务执行时间：{datetime.now(pytz.timezone('Asia/Shanghai'))}")
     # 在这里调用你的函数
-    micro_s = MicroStockStrategy()
-    micro_s.scheduler()
-    micro_vol = MicroStockStrategyVol()
-    micro_vol.scheduler()
-    major_top = MajorTop()
-    major_top.major_top_by_vol()
-    major_top.major_top_margin()
+    try:
+        micro_s = MicroStockStrategy()
+        micro_s.scheduler()
+        micro_vol = MicroStockStrategyVol()
+        micro_vol.scheduler()
+        major_top = MajorTop()
+        major_top.major_top_by_vol()
+        major_top.major_top_margin()
+    except Exception as e:
+        logger.error(f"Error executing daily job: {e}")
+        return f"Error executing daily job: {e}", 500
     return "Daily job executed", 200
 
 
