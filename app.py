@@ -2,11 +2,10 @@ import multiprocessing
 from datetime import datetime
 
 import pytz
-from apscheduler.triggers.cron import CronTrigger
-from flask import request, has_request_context
+from flask import request
 from loguru import logger
 
-from app_init import app, scheduler
+from app_init import app
 from datacube.duckdb_margin import calculate_margin_radio_daily
 from datacube.duckdb_top5 import calculate_top5_amount_daily
 from db_utils import auto_try_catch
