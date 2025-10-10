@@ -46,7 +46,7 @@ def calculate_top5_amount(start_date, end_date):
     logger.info(df.info())
     # 将结果写入MySQL
     dtype = db_utils.infer_sqlalchemy_types(df)
-    df.to_sql('top5_amount_daily', con=engine_ts, if_exists='append', index=False, dtype=dtype)
+    df.to_sql('cube_top5_amount_daily', con=engine_ts, if_exists='append', index=False, dtype=dtype)
     logger.info(f"Inserted {df.shape[0]} rows into top5_amount_daily")
     # 关闭连接
     con.close()
