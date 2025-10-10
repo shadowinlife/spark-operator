@@ -5,12 +5,32 @@ from loguru import logger
 import db_utils
 from app_init import engine_ts
 
+def calculate_top5_amount_daily():
+    sql = "SELECT MAX(trade_date) AS max_date FROM cube_top5_amount_daily"
+    df_existing = pd.read_sql_query(sql, engine_ts)
+    if not df_existing.empty and df_existing.iloc[0]['max_date'] is not None:
+        max_date = df_existing.iloc[0]['max_date']
+        # 把max_date加一天作为start_date
+        start_date = (pd.to_datetime(str(max_date), format='%Y%m%d') + pd.Timedelta(days=1)).strftime('%Y%m%d')
+        logger.info(f"Existing max trade_date in cube_top5_amount_daily is {max_date}, setting start_date to {start_date}")
+    else:
+        start_date = "20100101"
+    end_date = pd.to_datetime('today').strftime('%Y%m%d')
+    if pd.to_datetime(start_date, format='%Y%m%d') > pd.to_datetime(end_date, format='%Y%m%d'):
+        print(f"start_date {start_date} is in the future")
+        return None
+    calculate_top5_amount(start_date, end_date)
+    return None
 
 def calculate_top5_amount(start_date, end_date):
     # 启动一个 DuckDB 连接
     sql = (f"SELECT ts_code, trade_date, amount FROM stk_factor_pro WHERE trade_date >= {start_date} "
            f"AND trade_date <= {end_date}")
     mysql_data = pd.read_sql_query(sql, engine_ts)
+    if mysql_data.empty:
+        logger.info(f"No data found in stk_factor_pro between {start_date} and {end_date}")
+        return None
+    logger.info(f"Fetched {mysql_data.shape[0]} records from stk_factor_pro between {start_date} and {end_date}")
     # 将数据导入DuckDB
     con = duckdb.connect('mysql_data.duckdb')
     con.register("stock_data", mysql_data)

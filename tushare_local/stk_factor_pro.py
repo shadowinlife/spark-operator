@@ -18,7 +18,21 @@ def stk_factor_pro_to_mysql_daily(trade_date=None):
     :param trade_date: 交易日期格式YYYYMMDD
     """
     if trade_date is None:
-        trade_date = datetime.now().strftime("%Y%m%d")
+        sql = "SELECT MAX(trade_date) AS max_date FROM stk_factor_pro"
+        df_existing = pd.read_sql_query(sql, engine_ts)
+        if not df_existing.empty and df_existing.iloc[0]['max_date'] is not None:
+            max_date = df_existing.iloc[0]['max_date']
+            # 把max_date加一天作为start_date
+            start_date = (datetime.strptime(str(max_date), '%Y%m%d') + timedelta(days=1)).strftime('%Y%m%d')
+            logger.info(f"Existing max trade_date in margin is {max_date}, setting start_date to {start_date}")
+            trade_date = start_date
+        else:
+            trade_date = datetime.now().strftime('%Y%m%d')
+    time.sleep(0.2)  # 避免频率限制
+     # 如果trade_date大于今天，直接返回
+    if datetime.strptime(trade_date, '%Y%m%d') > datetime.now():
+        print(f"trade_date {trade_date} is in the future")
+        return None
     table_name = "stk_factor_pro"
     logger.info("Starting daily update for stk_factor_pro today is {}", trade_date)
     df = pro.query('stk_factor_pro', trade_date=trade_date)

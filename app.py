@@ -7,6 +7,8 @@ from flask import request, has_request_context
 from loguru import logger
 
 from app_init import app, scheduler
+from datacube.duckdb_margin import calculate_margin_radio_daily
+from datacube.duckdb_top5 import calculate_top5_amount_daily
 from db_utils import auto_try_catch
 from strategy_box.micro_stock_strategy import MicroStockStrategy
 from strategy_box.micro_stock_strategy_vol import MicroStockStrategyVol
@@ -32,17 +34,12 @@ def daily_job_before_open():
 
 # 使用 cron 调度器，设置每天 9:15 执行
 @auto_try_catch
-@app.route('/tushare/sync/stk_factor_pro', methods=['GET', 'POST'])
+@app.route('/tushare/daily_sync', methods=['GET', 'POST'])
 def sync_data_from_tushare():
-    if not has_request_context():
-        # 定时任务上下文，使用默认参数
-        logger.info(f"同步数据 任务执行时间：{datetime.now(pytz.timezone('Asia/Shanghai'))}（定时任务）")
-        stk_factor_pro.stk_factor_pro_to_mysql_daily()
-        margin_detail.margin_detail_to_mysql()
-        margin.margin_to_mysql()
-        return "Sync job scheduled in background", 200
     # 手动触发上下文
     run_in_backend = request.form.get("RunInBackend", "false").lower() == "true"
+    trade_date = request.form.get("trade_date", None)
+    logger.info(f"RunInBackend: {run_in_backend}, trade_date: {trade_date}")
     if run_in_backend:
         logger.info("后台执行同步任务")
         multiprocessing.Process(target=stk_factor_pro.stk_factor_pro_to_mysql_daily).start()
@@ -51,8 +48,18 @@ def sync_data_from_tushare():
         return "Sync job scheduled in background", 200
     else:
         logger.info(f"同步数据 任务执行时间：{datetime.now(pytz.timezone('Asia/Shanghai'))}")
-        stk_factor_pro.stk_factor_pro_to_mysql_daily()
+        stk_factor_pro.stk_factor_pro_to_mysql_daily(trade_date)
+        margin_detail.margin_detail_to_mysql()
+        margin.margin_to_mysql()
         return "Sync job executed", 200
+
+# 使用 cron 调度器，设置每天 9:15 执行
+@auto_try_catch
+@app.route('/cube/daily_compute', methods=['GET', 'POST'])
+def cube_daily_compute():
+    calculate_margin_radio_daily()
+    calculate_top5_amount_daily()
+    return "Cube daily compute executed", 200
 
 if __name__ == '__main__':
    app.run(host="0.0.0.0", port=2333)
