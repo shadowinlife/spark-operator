@@ -1,5 +1,4 @@
-import multiprocessing
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
 import pytz
@@ -15,26 +14,9 @@ from strategy_box.micro_stock_strategy_vol import MicroStockStrategyVol
 from strategy_top_bottom.major_top import MajorTop
 from tushare_local import stk_factor_pro, margin_detail, margin, sw_daily, idx_factor_pro
 
-_executor = None
 
 def get_executor():
-    global _executor
-    if _executor is None:
-        # 根据 CPU 核心数设置最大进程数
-        max_workers = min(4, multiprocessing.cpu_count())
-        _executor = ProcessPoolExecutor(max_workers=max_workers)
-    return _executor
-
-# 程序退出时清理进程池
-import atexit
-
-def cleanup_executor():
-    global _executor
-    if _executor:
-        _executor.shutdown(wait=True)  # 等待所有任务完成
-        _executor = None
-
-atexit.register(cleanup_executor)
+    return ThreadPoolExecutor(max_workers=5)
 
 # 使用 cron 调度器，设置每天 9:15 执行
 @auto_try_catch
