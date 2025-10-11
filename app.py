@@ -4,7 +4,7 @@ from datetime import datetime
 import pytz
 from flask import request
 from loguru import logger
-
+from multiprocessing import Pool
 from app_init import app
 from datacube.duckdb_margin import calculate_margin_radio_daily
 from datacube.duckdb_top5 import calculate_top5_amount_daily
@@ -12,7 +12,7 @@ from db_utils import auto_try_catch
 from strategy_box.micro_stock_strategy import MicroStockStrategy
 from strategy_box.micro_stock_strategy_vol import MicroStockStrategyVol
 from strategy_top_bottom.major_top import MajorTop
-from tushare_local import stk_factor_pro, margin_detail, margin
+from tushare_local import stk_factor_pro, margin_detail, margin, sw_daily
 
 
 # 使用 cron 调度器，设置每天 9:15 执行
@@ -41,15 +41,17 @@ def sync_data_from_tushare():
     logger.info(f"RunInBackend: {run_in_backend}, trade_date: {trade_date}")
     if run_in_backend:
         logger.info("后台执行同步任务")
-        multiprocessing.Process(target=stk_factor_pro.stk_factor_pro_to_mysql_daily).start()
-        multiprocessing.Process(target=margin_detail.margin_detail_to_mysql).start()
-        multiprocessing.Process(target=margin.margin_to_mysql).start()
+        multiprocessing.Process(target=stk_factor_pro.stk_factor_pro_to_mysql_daily, daemon=True).start()
+        multiprocessing.Process(target=margin_detail.margin_detail_to_mysql, daemon=True).start()
+        multiprocessing.Process(target=margin.margin_to_mysql, daemon=True).start()
+        multiprocessing.Process(target=sw_daily.sw_daily_to_mysql(), daemon=True).start()
         return "Sync job scheduled in background", 200
     else:
         logger.info(f"同步数据 任务执行时间：{datetime.now(pytz.timezone('Asia/Shanghai'))}")
         stk_factor_pro.stk_factor_pro_to_mysql_daily(trade_date)
         margin_detail.margin_detail_to_mysql()
         margin.margin_to_mysql()
+        sw_daily.sw_daily_to_mysql()
         return "Sync job executed", 200
 
 # 使用 cron 调度器，设置每天 9:15 执行
@@ -60,8 +62,8 @@ def cube_daily_compute():
     logger.info(f"RunInBackend: {run_in_backend}")
     if run_in_backend:
         logger.info("后台执行数据计算任务")
-        multiprocessing.Process(target=calculate_margin_radio_daily).start()
-        multiprocessing.Process(target=calculate_top5_amount_daily).start()
+        multiprocessing.Process(target=calculate_margin_radio_daily, daemon=True).start()
+        multiprocessing.Process(target=calculate_top5_amount_daily, daemon=True).start()
         return "Cube daily compute scheduled in background", 200
     else:
         logger.info(f"数据计算 任务执行时间：{datetime.now(pytz.timezone('Asia/Shanghai'))}")
