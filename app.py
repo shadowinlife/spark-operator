@@ -13,7 +13,7 @@ from db_utils import auto_try_catch
 from strategy_box.micro_stock_strategy import MicroStockStrategy
 from strategy_box.micro_stock_strategy_vol import MicroStockStrategyVol
 from strategy_top_bottom.major_top import MajorTop
-from tushare_local import stk_factor_pro, margin_detail, margin, sw_daily
+from tushare_local import stk_factor_pro, margin_detail, margin, sw_daily, idx_factor_pro
 
 _executor = None
 
@@ -69,6 +69,7 @@ def sync_data_from_tushare():
             executor.submit(margin_detail.margin_detail_to_mysql),
             executor.submit(margin.margin_to_mysql),
             executor.submit(sw_daily.sw_daily_to_mysql),
+            executor.submit(idx_factor_pro.idx_factor_pro_to_mysql)
         ]
         return "Sync job scheduled in background", 200
     else:
