@@ -27,7 +27,7 @@ def sw_daily_to_mysql(start_date=None):
         logger.info(f"Created table {table_name} in MySQL")
 
     if start_date is None:
-        sql = f"SELECT MAX(trade_date) AS max_date FROM {table_name}"
+        sql = f"SELECT MAX(trade_date) AS max_date FROM table_sync_status WHERE tushare_data_name='${table_name}'"
         df_existing = pd.read_sql_query(sql, engine_ts)
         if not df_existing.empty and df_existing.iloc[0]['max_date'] is not None:
             max_date = df_existing.iloc[0]['max_date']
@@ -61,5 +61,7 @@ def sw_daily_to_mysql(start_date=None):
         df.to_sql(name=table_name, con=engine_ts, index=False,
                   if_exists='append', chunksize=5000, dtype=dtype)
         logger.info(f"Inserted {df.shape[0]} sw_daily records for {trade_date} into MySQL")
+        insert_sql = f"INSERT INTO  `table_sync_status` VALUES('{table_name}', {trade_date}, 1)"
+        engine_ts.execute(insert_sql)
     return None
 

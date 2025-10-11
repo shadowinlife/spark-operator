@@ -13,7 +13,7 @@ def margin_detail_to_mysql(start_date=None):
     """
     table_name = "margin_detail"
     logger.info("Starting margin_detail data sync to MySQL")
-    sql = "SELECT MAX(trade_date) AS max_date FROM margin_detail"
+    sql = f"SELECT MAX(trade_date) AS max_date FROM table_sync_status WHERE tushare_data_name='${table_name}'"
     df_existing = pd.read_sql_query(sql, engine_ts)
     if not df_existing.empty and df_existing.iloc[0]['max_date'] is not None:
         max_date = df_existing.iloc[0]['max_date']
@@ -41,6 +41,8 @@ def margin_detail_to_mysql(start_date=None):
         df = df.assign(trade_date=df['trade_date'].astype(int))
         dtype = db_utils.infer_sqlalchemy_types(df)
         df.to_sql(table_name, con=engine_ts, if_exists='append', index=False, dtype=dtype)
-        logger.info(f"Inserted margin_detail data into stk_margin_detail")
+        logger.info(f"Inserted {df.shape[0]} margin_detail data into stk_margin_detail")
+        insert_sql = f"INSERT INTO  `table_sync_status` VALUES('{table_name}', {trade_date}, 1)"
+        engine_ts.execute(insert_sql)
     return True
 
