@@ -24,7 +24,15 @@ def stk_factor_pro_to_mysql_daily(trade_date=None):
         if not df_existing.empty and df_existing.iloc[0]['max_date'] is not None:
             max_date = df_existing.iloc[0]['max_date']
             # 把max_date加一天作为start_date
-            start_date = (datetime.strptime(str(max_date), '%Y%m%d') + timedelta(days=1)).strftime('%Y%m%d')
+            max_date = str(max_date)
+            date_df = pro.query('trade_cal', start_date=max_date, end_date=datetime.now().strftime('%Y%m%d'))
+            # 取下一个交易日
+            trade_dates = date_df[date_df['is_open'] == 1 & date_df['pretrade_date'] == max_date]
+            if not trade_dates.empty:
+                logger.info("Found none next trade date(s) for {}", max_date)
+                return None
+            else:
+                start_date = trade_dates.iloc[0]['cal_date']
             logger.info(f"Existing max trade_date in stk_factor_pro is {max_date}, setting start_date to {start_date}")
             trade_date = start_date
         else:
