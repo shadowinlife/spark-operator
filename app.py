@@ -74,7 +74,6 @@ def cube_daily_compute():
         return "Cube daily compute executed", 200
 
 if __name__ == '__main__':
-    get_executor()
     app.run(host="0.0.0.0", port=2333)
 
 
