@@ -4,7 +4,7 @@ from datetime import datetime
 import pytz
 from flask import request
 from loguru import logger
-from multiprocessing import Pool
+
 from app_init import app
 from datacube.duckdb_margin import calculate_margin_radio_daily
 from datacube.duckdb_top5 import calculate_top5_amount_daily
