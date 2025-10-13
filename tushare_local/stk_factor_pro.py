@@ -76,12 +76,13 @@ def stk_factor_pro_to_mysql(ts_codes=None):
         df_init.to_sql(name=table_name, con=engine_ts, index=False,
                        if_exists='replace', chunksize=5000, dtype=dtype)
         logger.info(f"Created table {table_name} in MySQL")
+        return None
     if ts_codes is None:
         sql = """SELECT * FROM stock_basic WHERE list_status='L'"""
         df = pd.read_sql_query(sql, engine_ts)
         ts_codes = df['ts_code'].tolist()
     logger.info(f"Starting full sync for stk_factor_pro, total {len(ts_codes)} stocks to process")
-    ts_codes.pop('000001.SZ') # 去掉000001.SZ, 因为已经创建表时插入过了
+    ts_codes.remove("000001.SZ") # 去掉000001.SZ, 因为已经创建表时插入过了
     for ts_code in ts_codes:
         logger.info(f"Processing stk factor for {ts_code}")
         df = pro.query('stk_factor_pro', ts_code=ts_code, start_date="20100101", end_date="20251012")
