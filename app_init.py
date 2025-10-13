@@ -24,9 +24,6 @@ scheduler = APScheduler()
 scheduler.init_app(app)
 scheduler.start()
 
-# loguru logger
-logger.add("app.log", rotation="500 MB")
-
 # tushare pro
 pro = ts.pro_api(token = app.config.get("TUSHARE_TOKEN"))
 
