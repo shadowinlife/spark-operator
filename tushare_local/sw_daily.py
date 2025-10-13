@@ -6,6 +6,7 @@ import time
 from datetime import datetime, timedelta
 
 import pandas as pd
+import sqlalchemy
 from loguru import logger
 
 import db_utils
@@ -62,6 +63,7 @@ def sw_daily_to_mysql(start_date=None):
                   if_exists='append', chunksize=5000, dtype=dtype)
         logger.info(f"Inserted {df.shape[0]} sw_daily records for {trade_date} into MySQL")
         insert_sql = f"INSERT INTO  `table_sync_status` VALUES('{table_name}', {trade_date}, 1)"
-        engine_ts.execute(insert_sql)
+        with engine_ts.connect() as conn:
+            conn.execute(sqlalchemy.text(insert_sql))
     return None
 

@@ -2,6 +2,7 @@ import time
 from datetime import datetime, timedelta
 
 import pandas as pd
+import sqlalchemy
 from loguru import logger
 
 import db_utils
@@ -45,6 +46,7 @@ def margin_detail_to_mysql(start_date=None):
         logger.info(f"Inserted {df.shape[0]} margin_detail data into stk_margin_detail")
         max_insert_date = df['trade_date'].max()
         insert_sql = f"INSERT INTO  `table_sync_status` VALUES('{table_name}', {max_insert_date}, 1)"
-        engine_ts.execute(insert_sql)
+        with engine_ts.connect() as conn:
+            conn.execute(sqlalchemy.text(insert_sql))
     return True
 

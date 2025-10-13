@@ -1,7 +1,9 @@
+import sys
 import time
 from datetime import datetime
 
 import pandas as pd
+import sqlalchemy
 from loguru import logger
 
 import db_utils
@@ -15,11 +17,7 @@ def idx_factor_pro_to_mysql():
     existing_tables = pd.read_sql_query(check_table_exists_sql, engine_ts)['Tables_in_tushare'].tolist()
     if table_name not in existing_tables:
         # 如果表不存在，创建表
-        df_init = pro.idx_factor_pro(trade_date="20100104")
-        df_init = df_init.assign(trade_date=df_init['trade_date'].astype(int))
-        dtype = db_utils.infer_sqlalchemy_types(df_init)
-        df_init.to_sql(name=table_name, con=engine_ts, index=False,
-                       if_exists='replace', chunksize=5000, dtype=dtype)
+        idx_factor_pro_to_mysql_one_day(trade_date="20100104")
     sql = f"SELECT MAX(trade_date) AS max_date FROM table_sync_status WHERE tushare_data_name='${table_name}'"
     df_existing = pd.read_sql_query(sql, engine_ts)
     if not df_existing.empty and df_existing.iloc[0]['max_date'] is not None:
@@ -58,10 +56,16 @@ def idx_factor_pro_to_mysql_one_day(trade_date):
     # 把trade_date从 yyyyddmm格式转为一个int
     df = df.assign(trade_date=df['trade_date'].astype(int))
     dtype = db_utils.infer_sqlalchemy_types(df)
+    # df的ts_code全部大写
+    df['ts_code'] = df['ts_code'].str.upper()
+    # 去除ts_code中重复的部分, 保留最后一条
+    df = df.drop_duplicates(subset=['ts_code'], keep='last')
+    logger.info(f"Fetched {df.shape[0]} unique index factor records for {trade_date}, inserting into MySQL")
     df.to_sql(name=table_name, con=engine_ts, index=False,
-              if_exists='append', chunksize=5000, dtype=dtype)
+              if_exists='append', dtype=dtype)
     logger.info(f"Inserted {df.shape[0]} index factor records for {trade_date} into MySQL")
     insert_sql = f"INSERT INTO  `table_sync_status` VALUES('{table_name}', {trade_date}, 1)"
-    engine_ts.execute(insert_sql)
+    with engine_ts.connect() as conn:
+        conn.execute(sqlalchemy.text(insert_sql))
     time.sleep(0.5) # 避免频率限制
     return None
