@@ -67,5 +67,6 @@ def idx_factor_pro_to_mysql_one_day(trade_date):
     insert_sql = f"INSERT INTO  `table_sync_status` VALUES('{table_name}', {trade_date}, 1)"
     with engine_ts.connect() as conn:
         conn.execute(sqlalchemy.text(insert_sql))
+        conn.commit()
     time.sleep(0.5) # 避免频率限制
     return None

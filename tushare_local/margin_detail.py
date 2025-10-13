@@ -48,5 +48,6 @@ def margin_detail_to_mysql(start_date=None):
         insert_sql = f"INSERT INTO  `table_sync_status` VALUES('{table_name}', {max_insert_date}, 1)"
         with engine_ts.connect() as conn:
             conn.execute(sqlalchemy.text(insert_sql))
+            conn.commit()
     return True
 

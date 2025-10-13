@@ -19,8 +19,8 @@ def infer_sqlalchemy_types(df):
         elif pd.api.types.is_datetime64_any_dtype(dtype):
             dtype_map[col] = DateTime()
         else:
-            # 默认用 String(16)
-            dtype_map[col] = String(16)
+            # 默认用 String(128)
+            dtype_map[col] = String(128)
     return dtype_map
 
 def split_dates(start_date, end_date, delta_days=3000):
