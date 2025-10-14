@@ -18,7 +18,7 @@ def idx_factor_pro_to_mysql():
     if table_name not in existing_tables:
         # 如果表不存在，创建表
         idx_factor_pro_to_mysql_one_day(trade_date="20100104")
-    sql = f"SELECT MAX(trade_date) AS max_date FROM table_sync_status WHERE tushare_data_name='${table_name}'"
+    sql = f"SELECT MAX(trade_date) AS max_date FROM table_sync_status WHERE tushare_data_name='{table_name}'"
     df_existing = pd.read_sql_query(sql, engine_ts)
     if not df_existing.empty and df_existing.iloc[0]['max_date'] is not None:
         max_date = df_existing.iloc[0]['max_date']
