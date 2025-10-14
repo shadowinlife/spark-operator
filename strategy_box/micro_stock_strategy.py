@@ -208,7 +208,7 @@ class MicroStockStrategy(Strategy):
                        trade_date=last_trade_day,
                        fields='ts_code, trade_date, total_mv, turnover_rate, pb')
         logger.info("股票总数量 {}", stock_mv_df.size)
-        prefixes = ('30', '68', '8', '4')
+        prefixes = ('30', '68', '8', '4', '92')
         stock_mv_df = stock_mv_df[~stock_mv_df['ts_code'].str.startswith(prefixes)]
         logger.info("排除退市,创业板,科创板后的数量: {}", stock_mv_df.size)
         # 过滤出 ts_code 在 ts_code_set 中的行
