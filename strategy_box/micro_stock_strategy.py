@@ -76,7 +76,8 @@ class MicroStockStrategy(Strategy):
         today_date = datetime.now().strftime("%Y%m%d")
         periods = self.get_report_dates(today_date)
         logger.info("Calculate periods : {}", periods)
-        current_stock_pool = self.calc(periods['last_report_date'],  periods['last_year_same_period'])
+        current_stock_pool = self.calc(periods['last_report_date'],  periods['last_year_same_period'],
+                                       periods['second_last_report_date'], periods['second_last_year_same_period'])
         micro_df = self.find_micro_stocks(current_stock_pool, periods['last_report_date'], today_date)
         final_df = self.filter_micro_stocks(micro_df, today_date)
         if final_df.empty:
@@ -88,7 +89,7 @@ class MicroStockStrategy(Strategy):
         final_df = final_df.drop(columns=['list_date', 'trade_date'])
         return final_df
 
-    def calc(self, period_date, last_year_period_date):
+    def calc(self, period_date, last_year_period_date, second_last_report_date, second_last_year_same_period):
         """
         找到营业收入和扣非净利润都同比增长的股票
 
@@ -101,8 +102,20 @@ class MicroStockStrategy(Strategy):
 
         last_income_df = pro.query('income_vip', period=last_year_period_date,
                                    fields=["ts_code", "end_date", "report_type", "total_revenue"])
+
+        second_income_df = pro.query('income_vip', period=second_last_report_date,
+                       fields=["ts_code", "end_date", "report_type", "total_revenue"])
+        last_second_income_df = pro.query('income_vip', period=second_last_year_same_period,
+                          fields=["ts_code", "end_date", "report_type", "total_revenue"])
         income_df = income_df[(income_df['report_type'] == '1')]
         last_income_df = last_income_df[(last_income_df['report_type'] == '1')]
+        second_income_df = second_income_df[(second_income_df['report_type'] == '1')]
+        last_second_income_df = last_second_income_df[(last_second_income_df['report_type'] == '1')]
+        # 把income_df和second_income_df合并, 如果一个ts_code在income_df中没有, 就用second_income_df中的数据
+        income_df = pd.concat([income_df, second_income_df[~second_income_df['ts_code'].isin(income_df['ts_code'])]])
+        last_income_df = pd.concat([last_income_df,
+                                   last_second_income_df[~last_second_income_df['ts_code'].isin(last_income_df['ts_code'])]])
+        logger.info("合并后的财务报告数量: {} {}", income_df.shape[0], last_income_df.shape[0])
         # dorp total_revenue is NaN
         income_df = income_df.dropna(subset=['total_revenue'])
         last_income_df = last_income_df.dropna(subset=['total_revenue'])
@@ -129,6 +142,16 @@ class MicroStockStrategy(Strategy):
         last_fina_df = pro.query('fina_indicator_vip', period=last_year_period_date,
                        fields=["ts_code", "profit_dedt", "roa"])
 
+        second_last_df = pro.query('fina_indicator_vip', period=second_last_report_date,
+                       fields=["ts_code", "profit_dedt", "roa"])
+        last_second_last_df = pro.query('fina_indicator_vip', period=second_last_year_same_period,
+                       fields=["ts_code", "profit_dedt", "roa"])
+
+        # 把final_df和second_last_df合并, 如果一个ts_code在final_df中没有, 就用second_last_df中的数据
+        fina_df = pd.concat([fina_df, second_last_df[~second_last_df['ts_code'].isin(fina_df['ts_code'])]])
+        last_fina_df = pd.concat([last_fina_df,
+                                  last_second_last_df[~last_second_last_df['ts_code'].isin(last_fina_df['ts_code'])]])
+        logger.info("合并后的财务报告数量: {} {}", fina_df.shape[0], last_fina_df.shape[0])
         # drop profit_dedt or roa is NaN
         fina_df = fina_df.dropna(subset=['profit_dedt', 'roa'])
         last_fina_df = last_fina_df.dropna(subset=['profit_dedt', 'roa'])
