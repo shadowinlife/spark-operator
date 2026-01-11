@@ -3,8 +3,8 @@
 """
 from loguru import logger
 
-import db_utils
 from app_init import pro, engine_ts
+from .sync_helper import insert_df_to_table
 
 
 def index_classify_to_mysql():
@@ -33,6 +33,12 @@ def index_classify_to_mysql():
     df['grandparent_index_code'] = df.apply(get_grandparent_index_code, axis=1)
     # industry_code转为int
     df['industry_code'] = df['industry_code'].astype(int)
-    dtype = db_utils.infer_sqlalchemy_types(df)
-    df.to_sql(table_name, con=engine_ts, if_exists='replace', index=False, dtype=dtype, chunksize=5000)
-    logger.info("Completed caching index classify info")
+    success = insert_df_to_table(table_name, df,
+                                 engine=engine_ts,
+                                 record_date_col=None,
+                                 if_exists='replace',
+                                 chunk_size=5000)
+    if not success:
+        logger.error("Failed to cache index classify info")
+    else:
+        logger.info("Completed caching index classify info")

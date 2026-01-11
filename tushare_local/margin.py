@@ -1,10 +1,12 @@
+
 from datetime import datetime, timedelta
 
-import pandas as pd
 from loguru import logger
 
 import db_utils
 from app_init import engine_ts, pro
+from .sync_status import get_latest_sync_date
+from .sync_helper import insert_df_to_table
 
 
 def margin_to_mysql(start_date = None):
@@ -13,10 +15,8 @@ def margin_to_mysql(start_date = None):
     """
     table_name = "margin"
     logger.info("Starting margin data sync to MySQL")
-    sql = "SELECT MAX(trade_date) AS max_date FROM margin"
-    df_existing = pd.read_sql_query(sql, engine_ts)
-    if not df_existing.empty and df_existing.iloc[0]['max_date'] is not None:
-        max_date = df_existing.iloc[0]['max_date']
+    max_date = get_latest_sync_date(table_name)
+    if max_date is not None:
         # 把max_date加一天作为start_date
         start_date = (datetime.strptime(str(max_date), '%Y%m%d') + timedelta(days=1)).strftime('%Y%m%d')
         logger.info(f"Existing max trade_date in margin is {max_date}, setting start_date to {start_date}")
@@ -34,9 +34,14 @@ def margin_to_mysql(start_date = None):
         df = pro.query('margin', start_date=seg_start.strftime('%Y%m%d'), end_date=seg_end.strftime('%Y%m%d'))
         logger.info(f"Fetched {df.shape[0]} margin data from Tushare from {seg_start}  to {seg_end}")
         if df.empty:
-            print(f"No margin data for {start_date}")
-            return None
-        dtype = db_utils.infer_sqlalchemy_types(df)
-        df.to_sql(table_name, con=engine_ts, if_exists='append', index=False, dtype=dtype)
-        logger.info(f"Inserted margin data into stk_margin")
+            logger.info(f"No margin data for segment {seg_start} - {seg_end}")
+            continue
+        success = insert_df_to_table(table_name, df,
+                                     engine=engine_ts,
+                                     record_date_col='trade_date',
+                                     if_exists='append')
+        if not success:
+            logger.error(f"Failed to insert margin data for segment {seg_start} - {seg_end}")
+        else:
+            logger.info(f"Inserted margin data into {table_name} for segment {seg_start} - {seg_end}")
     return True

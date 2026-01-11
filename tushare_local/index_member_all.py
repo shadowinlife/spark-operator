@@ -2,6 +2,8 @@ import pandas as pd
 from loguru import logger
 from app_init import pro, engine_ts
 import db_utils
+from .sync_helper import insert_df_to_table
+
 
 def index_member_all_to_mysql():
     """Sync index member info to local database"""
@@ -18,6 +20,12 @@ def index_member_all_to_mysql():
         if len(records) < 1000:
             break
     df_all = pd.DataFrame(all_records)
-    dtype_define = db_utils.infer_sqlalchemy_types(df_all)
-    df_all.to_sql(table_name, con=engine_ts, if_exists='replace', index=False, dtype=dtype_define, chunksize=5000)
-    logger.info("Completed caching index member all info")
+    success = insert_df_to_table(table_name, df_all,
+                                 engine=engine_ts,
+                                 record_date_col=None,
+                                 if_exists='replace',
+                                 chunk_size=5000)
+    if not success:
+        logger.error("Failed to cache index member all info")
+    else:
+        logger.info("Completed caching index member all info")

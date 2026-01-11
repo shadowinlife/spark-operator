@@ -10,7 +10,7 @@ from tushare_local import etf_fund_daily
 from tushare_local import stock_factor_pro
 from tushare_local import margin_detail
 from tushare_local import margin
-from tushare_local import sw_daily
+from tushare_local import index_shenwan_daily
 from tushare_local import index_factor_pro
 
 from . import *
@@ -32,7 +32,7 @@ def sync_data_from_tushare():
         multiprocessing.Process(target=stock_factor_pro.stk_factor_pro_to_mysql_daily).start()
         multiprocessing.Process(target=margin_detail.margin_detail_to_mysql).start()
         multiprocessing.Process(target=margin.margin_to_mysql).start()
-        multiprocessing.Process(target=sw_daily.sw_daily_to_mysql).start()
+        multiprocessing.Process(target=index_shenwan_daily.sw_daily_to_mysql).start()
         multiprocessing.Process(target=index_factor_pro.idx_factor_pro_to_mysql).start()
         return "Sync job scheduled in background", 200
     else:
@@ -40,7 +40,7 @@ def sync_data_from_tushare():
         stock_factor_pro.stk_factor_pro_to_mysql_daily(trade_date)
         margin_detail.margin_detail_to_mysql()
         margin.margin_to_mysql()
-        sw_daily.sw_daily_to_mysql()
+        index_shenwan_daily.sw_daily_to_mysql()
         return "Sync job executed", 200
 
 @tushare_bp.route('/etf_basic_sync', methods=['GET'])

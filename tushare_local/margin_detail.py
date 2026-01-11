@@ -1,12 +1,11 @@
 import time
 from datetime import datetime, timedelta
 
-import pandas as pd
-import sqlalchemy
 from loguru import logger
 
-import db_utils
 from app_init import engine_ts, pro
+from .sync_status import get_latest_sync_date, record_sync_date
+from .sync_helper import insert_df_to_table
 
 def margin_detail_to_mysql(start_date=None):
     """
@@ -14,11 +13,8 @@ def margin_detail_to_mysql(start_date=None):
     """
     table_name = "margin_detail"
     logger.info("Starting margin_detail data sync to MySQL")
-    sql = f"SELECT MAX(trade_date) AS max_date FROM table_sync_status WHERE tushare_data_name='{table_name}'"
-    print(sql)
-    df_existing = pd.read_sql_query(sql, engine_ts)
-    if not df_existing.empty and df_existing.iloc[0]['max_date'] is not None:
-        max_date = df_existing.iloc[0]['max_date']
+    max_date = get_latest_sync_date(table_name)
+    if max_date is not None:
         # 把max_date加一天作为start_date
         start_date = (datetime.strptime(str(max_date), '%Y%m%d') + timedelta(days=1)).strftime('%Y%m%d')
         logger.info(f"Existing max trade_date in margin_detail is {max_date}, setting start_date to {start_date}")
@@ -41,13 +37,10 @@ def margin_detail_to_mysql(start_date=None):
             continue
         # trade_date 变int
         df = df.assign(trade_date=df['trade_date'].astype(int))
-        dtype = db_utils.infer_sqlalchemy_types(df)
-        df.to_sql(table_name, con=engine_ts, if_exists='append', index=False, dtype=dtype)
-        logger.info(f"Inserted {df.shape[0]} margin_detail data into stk_margin_detail")
-        max_insert_date = df['trade_date'].max()
-        insert_sql = f"INSERT INTO  `table_sync_status` VALUES('{table_name}', {max_insert_date}, 1)"
-        with engine_ts.connect() as conn:
-            conn.execute(sqlalchemy.text(insert_sql))
-            conn.commit()
+        success = insert_df_to_table(table_name, df, engine=engine_ts, record_date_col='trade_date', upsert=True, if_exists='append')
+        if success:
+            logger.info(f"Inserted {df.shape[0]} margin_detail data into {table_name}")
+        else:
+            logger.error(f"Failed to insert margin_detail for {cur_date.strftime('%Y%m%d')}")
     return True
 

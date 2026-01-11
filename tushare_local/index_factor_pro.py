@@ -1,13 +1,12 @@
-import sys
 import time
 from datetime import datetime
 
 import pandas as pd
-import sqlalchemy
 from loguru import logger
 
-import db_utils
 from app_init import pro, engine_ts
+from .sync_status import get_latest_sync_date
+from .sync_helper import insert_df_to_table
 
 
 def idx_factor_pro_to_mysql():
@@ -18,19 +17,17 @@ def idx_factor_pro_to_mysql():
     if table_name not in existing_tables:
         # 如果表不存在，创建表
         idx_factor_pro_to_mysql_one_day(trade_date="20100104")
-    sql = f"SELECT MAX(trade_date) AS max_date FROM table_sync_status WHERE tushare_data_name='{table_name}'"
-    df_existing = pd.read_sql_query(sql, engine_ts)
-    if not df_existing.empty and df_existing.iloc[0]['max_date'] is not None:
-        max_date = df_existing.iloc[0]['max_date']
+    max_date = get_latest_sync_date(table_name)
+    if max_date is not None:
+        max_date_str = str(max_date)
         # 把max_date加一天作为start_date
-        max_date = str(max_date)
-        date_df = pro.query('trade_cal', start_date=max_date, end_date=datetime.now().strftime('%Y%m%d'))
+        date_df = pro.query('trade_cal', start_date=max_date_str, end_date=datetime.now().strftime('%Y%m%d'))
         # 取下一个交易日
-        fetch_data_list = date_df[(date_df['is_open'] == 1) & (date_df['cal_date'] > max_date)]
+        fetch_data_list = date_df[(date_df['is_open'] == 1) & (date_df['cal_date'] > max_date_str)]
         if fetch_data_list.empty:
-            logger.info("Found none next trade date(s) for {}", max_date)
+            logger.info("Found none next trade date(s) for {}", max_date_str)
             return None
-        logger.info(f"Existing max trade_date in idx_factor_pro is {max_date}, need to fetch "
+        logger.info(f"Existing max trade_date in idx_factor_pro is {max_date_str}, need to fetch "
                     f"{fetch_data_list.shape[0]} new trade dates")
 
     else:
@@ -53,20 +50,16 @@ def idx_factor_pro_to_mysql_one_day(trade_date):
     if df.empty:
         logger.info(f"No data fetched for idx_factor_pro on {trade_date}")
         return None
-    # 把trade_date从 yyyyddmm格式转为一个int
+    # 统一插入并记录同步时间
     df = df.assign(trade_date=df['trade_date'].astype(int))
-    dtype = db_utils.infer_sqlalchemy_types(df)
-    # df的ts_code全部大写
-    df['ts_code'] = df['ts_code'].str.upper()
-    # 去除ts_code中重复的部分, 保留最后一条
-    df = df.drop_duplicates(subset=['ts_code'], keep='last')
-    logger.info(f"Fetched {df.shape[0]} unique index factor records for {trade_date}, inserting into MySQL")
-    df.to_sql(name=table_name, con=engine_ts, index=False,
-              if_exists='append', dtype=dtype)
-    logger.info(f"Inserted {df.shape[0]} index factor records for {trade_date} into MySQL")
-    insert_sql = f"INSERT INTO  `table_sync_status` VALUES('{table_name}', {trade_date}, 1)"
-    with engine_ts.connect() as conn:
-        conn.execute(sqlalchemy.text(insert_sql))
-        conn.commit()
+    success = insert_df_to_table(table_name, df,
+                                 engine=engine_ts,
+                                 record_date_col='trade_date',
+                                 uppercase_ts_code=True,
+                                 drop_duplicates_subset=['ts_code'],
+                                 chunk_size=5000,
+                                 if_exists='append')
+    if not success:
+        logger.error(f"Failed to insert idx_factor_pro data for {trade_date}")
     time.sleep(0.5) # 避免频率限制
     return None

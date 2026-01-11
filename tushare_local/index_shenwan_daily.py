@@ -11,6 +11,8 @@ from loguru import logger
 
 import db_utils
 from app_init import pro, engine_ts
+from .sync_status import get_latest_sync_date, record_sync_date
+from .sync_helper import insert_df_to_table
 
 def sw_daily_to_mysql(start_date=None):
     table_name = "sw_daily"
@@ -22,17 +24,12 @@ def sw_daily_to_mysql(start_date=None):
         # 如果表不存在，创建表
         df_init = pro.query('sw_daily', trade_date=start_date)
         df_init = df_init.assign(trade_date=df_init['trade_date'].astype(int))
-        dtype = db_utils.infer_sqlalchemy_types(df_init)
-        df_init.to_sql(name=table_name, con=engine_ts, index=False,
-                       if_exists='replace', chunksize=5000, dtype=dtype)
+        insert_df_to_table(table_name, df_init, engine=engine_ts, record_date_col='trade_date', if_exists='replace', chunk_size=5000)
         logger.info(f"Created table {table_name} in MySQL")
 
     if start_date is None:
-        sql = f"SELECT MAX(trade_date) AS max_date FROM table_sync_status WHERE tushare_data_name='{table_name}'"
-        df_existing = pd.read_sql_query(sql, engine_ts)
-        if not df_existing.empty and df_existing.iloc[0]['max_date'] is not None:
-            max_date = df_existing.iloc[0]['max_date']
-            # 把max_date加一天作为start_date
+        max_date = get_latest_sync_date(table_name)
+        if max_date is not None:
             start_date = (datetime.strptime(str(max_date), '%Y%m%d') + timedelta(days=1)).strftime('%Y%m%d')
             logger.info(f"Existing max trade_date in {table_name} is {max_date}, setting start_date to {start_date}")
         elif start_date is None:
@@ -57,14 +54,8 @@ def sw_daily_to_mysql(start_date=None):
             logger.info(f"No sw_daily data for trade_date {trade_date}")
             continue
         df = df.assign(trade_date=df['trade_date'].astype(int))
-        dtype = db_utils.infer_sqlalchemy_types(df)
         logger.info(f"Fetched {df.shape[0]} sw_daily records for {trade_date}, inserting into MySQL")
-        df.to_sql(name=table_name, con=engine_ts, index=False,
-                  if_exists='append', chunksize=5000, dtype=dtype)
+        insert_df_to_table(table_name, df, engine=engine_ts, record_date_col='trade_date', upsert=True, if_exists='append', chunk_size=5000)
         logger.info(f"Inserted {df.shape[0]} sw_daily records for {trade_date} into MySQL")
-        insert_sql = f"INSERT INTO  `table_sync_status` VALUES('{table_name}', {trade_date}, 1)"
-        with engine_ts.connect() as conn:
-            conn.execute(sqlalchemy.text(insert_sql))
-            conn.commit()
     return None
 
