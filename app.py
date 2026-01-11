@@ -13,7 +13,9 @@ from db_utils import auto_try_catch
 from strategy_box.micro_stock_strategy import MicroStockStrategy
 from strategy_box.micro_stock_strategy_vol import MicroStockStrategyVol
 from strategy_top_bottom.major_top import MajorTop
-from tushare_local import stk_factor_pro, margin_detail, margin, sw_daily, idx_factor_pro
+from tushare_local.blueprint import tushare_bp
+
+app.register_blueprint(tushare_bp, url_prefix='/tushare')
 
 # 使用 cron 调度器，设置每天 9:15 执行
 @auto_try_catch
@@ -31,30 +33,7 @@ def daily_job_before_open():
     return "Daily job executed", 200
 
 
-# 使用 cron 调度器，设置每天 9:15 执行
-@auto_try_catch
-@app.route('/tushare/daily_sync', methods=['GET', 'POST'])
-def sync_data_from_tushare():
-    # 手动触发上下文
-    run_in_backend = request.form.get("RunInBackend", "false").lower() == "true"
-    trade_date = request.form.get("trade_date", None)
-    logger.info(f"RunInBackend: {run_in_backend}, trade_date: {trade_date}")
-    if run_in_backend:
-        logger.info("后台执行同步任务")
-        # 提交任务到进程池
-        multiprocessing.Process(target=stk_factor_pro.stk_factor_pro_to_mysql_daily).start()
-        multiprocessing.Process(target=margin_detail.margin_detail_to_mysql).start()
-        multiprocessing.Process(target=margin.margin_to_mysql).start()
-        multiprocessing.Process(target=sw_daily.sw_daily_to_mysql).start()
-        multiprocessing.Process(target=idx_factor_pro.idx_factor_pro_to_mysql).start()
-        return "Sync job scheduled in background", 200
-    else:
-        logger.info(f"同步数据 任务执行时间：{datetime.now(pytz.timezone('Asia/Shanghai'))}")
-        stk_factor_pro.stk_factor_pro_to_mysql_daily(trade_date)
-        margin_detail.margin_detail_to_mysql()
-        margin.margin_to_mysql()
-        sw_daily.sw_daily_to_mysql()
-        return "Sync job executed", 200
+# `/tushare/daily_sync` 已移到 `tushare_local.blueprint` 中注册为 blueprint
 
 # 使用 cron 调度器，设置每天 9:15 执行
 @auto_try_catch
@@ -74,6 +53,6 @@ def cube_daily_compute():
         return "Cube daily compute executed", 200
 
 if __name__ == '__main__':
-    app.run(host="0.0.0.0", port=2333)
+    app.run(host="0.0.0.0", port=2333, debug=True)
 
 
