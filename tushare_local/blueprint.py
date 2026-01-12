@@ -55,3 +55,10 @@ def etf_fund_daily_sync():
     """Sync daily ETF fund flow data to local database"""
     multiprocessing.Process(target=etf_fund_daily.fund_daily_to_mysql).start()
     return "ETF fund daily sync completed", 200
+
+@tushare_bp.route('/stock_report', methods=['GET'])
+def stock_report_sync():
+    """Sync stock report data to local database"""
+    from .stock_finance import stock_finance_to_mysql
+    stock_finance_to_mysql()
+    return "Stock report sync completed", 200

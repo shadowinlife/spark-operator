@@ -30,11 +30,12 @@ def stock_finance_to_mysql():
     else:
         prev_ann_date = f"{ann_date[:4]}0930"
 
-    ann_dates_to_sync = [ann_date]
-    max_ann_date = get_max_ann_date_in_table("income")
-    if max_ann_date is None or int(max_ann_date) < int(prev_ann_date):
+    max_ann_date = get_max_ann_date_in_table("fina_indicator")
+    logger.info(f"Max ann_date in fina_indicator table: {max_ann_date}")
+    # 从max_ann_date 到今天的所有公告期
+    ann_dates_to_sync = []
+    if max_ann_date is None:
         # 如果是全量同步，则同步2010年以来的所有季度末公告期
-        ann_dates_to_sync = []
         for year in range(2010, now.year + 1):
             ann_dates_to_sync.append(f"{year}0331")
             ann_dates_to_sync.append(f"{year}0630")
@@ -42,12 +43,22 @@ def stock_finance_to_mysql():
             ann_dates_to_sync.append(f"{year}1231")
         # 过滤掉未来的公告期
         ann_dates_to_sync = [ad for ad in ann_dates_to_sync if ad <= ann_date]
+    else:
+        # 增量同步：从max_ann_date之后的公告期到当前公告期
+        for year in range(2010, now.year + 1):
+            ann_dates_to_sync.append(f"{year}0331")
+            ann_dates_to_sync.append(f"{year}0630")
+            ann_dates_to_sync.append(f"{year}0930")
+            ann_dates_to_sync.append(f"{year}1231")
+        # 过滤出max_ann_date之后且不晚于当前公告期的公告期
+        ann_dates_to_sync = [ad for ad in ann_dates_to_sync if max_ann_date < ad <= ann_date]
     logger.info(f"Syncing stock income for announcement dates: {ann_dates_to_sync}")
     for ad in ann_dates_to_sync:
         # 同步利润表, 资产负债表, 现金流量表
-        stock_income_to_mysql_one_ann_date(ad)
-        stock_balancesheet_to_mysql(ad)
-        stock_cashflow_to_mysql(ad)
+        # stock_income_to_mysql_one_ann_date(ad)
+        # stock_balancesheet_to_mysql(ad)
+        # stock_cashflow_to_mysql(ad)
+        stock_fina_indicator_to_mysql(ad)
     return None
 
 def stock_income_to_mysql_one_ann_date(ann_date):
@@ -61,6 +72,8 @@ def stock_income_to_mysql_one_ann_date(ann_date):
         logger.info(f"No data fetched for stock income on ann_date {ann_date}")
         return None
     # 统一插入并记录同步时间
+    # 过滤掉 ann_date 为空的记录
+    df = df.dropna(subset=['ann_date'])
     df = df.assign(ann_date=df['ann_date'].astype(int))
     success = insert_df_to_table(table_name, df,
                                  engine=engine_ts,
@@ -85,6 +98,8 @@ def stock_balancesheet_to_mysql(ann_date):
         logger.info(f"No data fetched for stock balancesheet on ann_date {ann_date}")
         return None
     # 统一插入并记录同步时间
+    # 过滤掉 ann_date 为空的记录
+    df = df.dropna(subset=['ann_date'])
     df = df.assign(ann_date=df['ann_date'].astype(int))
     success = insert_df_to_table(table_name, df,
                                  engine=engine_ts,
@@ -108,6 +123,8 @@ def stock_cashflow_to_mysql(ann_date):
         logger.info(f"No data fetched for stock cashflow on ann_date {ann_date}")
         return None
     # 统一插入并记录同步时间
+    # 过滤掉 ann_date 为空的记录
+    df = df.dropna(subset=['ann_date'])
     df = df.assign(ann_date=df['ann_date'].astype(int))
     success = insert_df_to_table(table_name, df,
                                  engine=engine_ts,
@@ -118,6 +135,31 @@ def stock_cashflow_to_mysql(ann_date):
                                  if_exists='append')
     if not success:
         logger.error(f"Failed to insert stock income data for ann_date {ann_date}")
+    return None
+
+def stock_fina_indicator_to_mysql(ann_date):
+    # 同步财务指标
+    table_name = "fina_indicator"
+    """Sync basic stock info to local database"""
+    df = pro.query("fina_indicator_vip", period=ann_date)
+    records = df.to_dict(orient='records')
+    logger.info(f"Fetched {len(records)} stock fina_indicator records for ann_date {ann_date}")
+    if df.empty:
+        logger.info(f"No data fetched for stock fina_indicator on ann_date {ann_date}")
+        return None
+    # 统一插入并记录同步时间
+    # 过滤掉 ann_date 为空的记录
+    df = df.dropna(subset=['ann_date'])
+    df = df.assign(ann_date=df['ann_date'].astype(int))
+    success = insert_df_to_table(table_name, df,
+                                 engine=engine_ts,
+                                 record_date_col='ann_date',
+                                 uppercase_ts_code=True,
+                                 drop_duplicates_subset=['ts_code', 'ann_date'],
+                                 chunk_size=5000,
+                                 if_exists='append')
+    if not success:
+        logger.error(f"Failed to insert stock fina_indicator data for ann_date {ann_date}")
     return None
 
 def get_max_ann_date_in_table(table_name):

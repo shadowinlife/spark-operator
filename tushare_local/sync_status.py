@@ -22,6 +22,7 @@ def get_latest_sync_date(table_name: str, engine=None) -> Optional[int]:
     """
     engine = engine or engine_ts
     sql = f"SELECT MAX(trade_date) AS max_date FROM table_sync_status WHERE tushare_data_name='{table_name}'"
+    logger.info(f"Querying latest sync date for {table_name} with SQL: {sql}")
     try:
         df = pd.read_sql_query(sql, engine)
     except Exception as e:

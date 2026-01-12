@@ -17,11 +17,12 @@ def fund_daily_to_mysql():
     if fetch_data_list is None or fetch_data_list.empty:
         logger.info(f"No trade dates to fetch for {table_name}")
         return None
+    logger.info(f"Found {fetch_data_list.shape[0]} trade dates to fetch for {table_name}")
     for _, row in fetch_data_list.iterrows():
         trade_date = row['cal_date']
         logger.info(f"Fetching fund_daily for trade_date {trade_date}")
         fund_daily_to_mysql_one_day(trade_date)
-        return None
+    return None
     
 def fund_daily_to_mysql_one_day(trade_date):
     table_name = "fund_daily"

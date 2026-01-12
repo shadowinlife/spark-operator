@@ -189,6 +189,10 @@ def get_trade_dates_to_sync(max_date: Optional[int],
         if max_date is not None:
             max_date_str = str(max_date)
             date_df = pro_client.query('trade_cal', start_date=max_date_str, end_date=end_date)
+            # 如果max_date就是今天，则没有下一个交易日, 返回一个空列表即可.
+            if max_date_str == end_date:
+                logger.info(f"Max date {max_date_str} is the latest date, no next trade date.")
+                return pd.DataFrame()
             trade_dates = date_df[(date_df['is_open'] == 1) & (date_df['pretrade_date'] == max_date_str)]
             if trade_dates.empty:
                 logger.info(f"No next trade date found for {max_date_str}, falling back to {start_base}")
