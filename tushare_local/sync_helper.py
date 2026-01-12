@@ -7,7 +7,7 @@ from typing import Optional, Sequence, List, Dict
 
 from loguru import logger
 import pandas as pd
-import sqlalchemy
+import numpy as np
 from sqlalchemy import Table, MetaData, text as sql_text
 from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -98,6 +98,9 @@ def insert_df_to_table(table_name: str,
     else:
         # upsert 路径，按批次写入并使用方言特性
         dialect = engine.dialect.name.lower()
+        # 把 pandas 的 NaN 转成 None，避免 pymysql 报错 "nan can not be used with MySQL"
+        # 使用 replace 替换所有的 NaN、inf 等无效值
+        df = df.replace([np.nan, np.inf, -np.inf], None)
         records = df.to_dict(orient='records')
         if not records:
             logger.info(f"No data to upsert for {table_name}")

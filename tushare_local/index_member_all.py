@@ -1,7 +1,6 @@
 import pandas as pd
 from loguru import logger
 from app_init import pro, engine_ts
-import db_utils
 from .sync_helper import insert_df_to_table
 
 

@@ -6,10 +6,8 @@ import time
 from datetime import datetime, timedelta
 
 import pandas as pd
-import sqlalchemy
 from loguru import logger
 
-import db_utils
 from app_init import pro, engine_ts
 from .sync_status import get_latest_sync_date, record_sync_date
 from .sync_helper import insert_df_to_table
