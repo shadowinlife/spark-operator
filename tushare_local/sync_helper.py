@@ -152,7 +152,7 @@ def insert_df_to_table(table_name: str,
             logger.info(f"Upserted {len(records)} rows into {table_name}")
 
         except Exception as e:
-            logger.error(f"Upsert failed for {table_name}: {e}")
+            logger.error(f"Upsert failed for {table_name}", e)
             return False
 
     # 记录同步时间
